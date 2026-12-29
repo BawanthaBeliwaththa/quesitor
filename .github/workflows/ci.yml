@@ -25,12 +25,39 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run core test suite
-        run: python -m pytest -q tests/
+        run: |
+          set +e
+          python -m pytest -v --tb=short tests/ > core-pytest.log 2>&1
+          code=$?
+          cat core-pytest.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(tail -n 30 core-pytest.log | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error title=Core tests failed::$msg"
+            exit "$code"
+          fi
 
       - name: Run OSINT Workbench test suite
         working-directory: osint-workbench
-        run: python -m pytest -q tests/
+        run: |
+          set +e
+          python -m pytest -v --tb=short tests/ > wb-pytest.log 2>&1
+          code=$?
+          cat wb-pytest.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(tail -n 30 wb-pytest.log | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error title=Workbench tests failed::$msg"
+            exit "$code"
+          fi
 
       - name: Run Browser Privacy Auditor test suite
         working-directory: browser-recon-demo
-        run: python -m pytest -q tests/
+        run: |
+          set +e
+          python -m pytest -v --tb=short tests/ > br-pytest.log 2>&1
+          code=$?
+          cat br-pytest.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(tail -n 30 br-pytest.log | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+            echo "::error title=Browser demo tests failed::$msg"
+            exit "$code"
+          fi

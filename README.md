@@ -191,7 +191,7 @@ When `VIEWER_API_KEY`, `ANALYST_API_KEY`, or `ADMIN_API_KEY` is configured in `.
 
 ### Standard Local Install
 ```bash
-git clone https://github.com/<your-username>/quesitor.git
+git clone https://github.com/BawanthaBeliwaththa/quesitor.git
 cd quesitor
 
 python -m venv .venv

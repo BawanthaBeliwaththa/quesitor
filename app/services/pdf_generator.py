@@ -58,15 +58,26 @@ class BrandedPDF(FPDF):
         self.cell(0, 8, f"Page {self.page_no()} | Quesitor Intelligence Platform", 0, 0, "C")
 
 
+def _mcell(pdf: FPDF, h: float, text: str, reset_x: bool = True) -> None:
+    if reset_x:
+        pdf.set_x(pdf.l_margin)
+    avail = max(pdf.w - pdf.r_margin - pdf.get_x(), 10.0)
+    pdf.multi_cell(avail, h, text)
+    pdf.set_x(pdf.l_margin)
+
+
 def _section(pdf: FPDF, title: str) -> None:
+    pdf.set_x(pdf.l_margin)
     pdf.ln(3)
+    pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(79, 70, 229)
-    pdf.cell(0, 7, pdf_safe(title), 0, 1)
+    pdf.cell(pdf.w - pdf.l_margin - pdf.r_margin, 7, pdf_safe(title), 0, 1)
     pdf.set_draw_color(99, 102, 241)
     y = pdf.get_y()
     pdf.line(12, y, 198, y)
     pdf.ln(2)
+    pdf.set_x(pdf.l_margin)
     pdf.set_text_color(30, 41, 59)
     pdf.set_font("Helvetica", "", 9.5)
 
@@ -75,25 +86,25 @@ def _kv(pdf: FPDF, label: str, value: Any) -> None:
     val = pdf_safe(value)
     if not val:
         return
-    pdf.set_x(12)
+    pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_text_color(71, 85, 105)
     pdf.cell(42, 5.5, pdf_safe(label) + ":", 0, 0)
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(15, 23, 42)
-    pdf.multi_cell(0, 5.5, val)
+    _mcell(pdf, 5.5, val, reset_x=False)
 
 
 def _write_linkedin_profile_body(pdf: BrandedPDF, profile: dict[str, Any], analytics: dict[str, Any] | None = None) -> None:
     p = clean_profile(profile)
-    pdf.set_x(12)
+    pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 16)
     pdf.set_text_color(15, 23, 42)
-    pdf.multi_cell(0, 8, pdf_safe(p.get("name") or "Unknown Profile"))
+    _mcell(pdf, 8, pdf_safe(p.get("name") or "Unknown Profile"))
     if p.get("headline"):
         pdf.set_font("Helvetica", "", 10.5)
         pdf.set_text_color(71, 85, 105)
-        pdf.multi_cell(0, 5.5, pdf_safe(p.get("headline")))
+        _mcell(pdf, 5.5, pdf_safe(p.get("headline")))
 
     _section(pdf, "Profile Snapshot")
     _kv(pdf, "Location", p.get("location"))
@@ -110,33 +121,33 @@ def _write_linkedin_profile_body(pdf: BrandedPDF, profile: dict[str, Any], analy
 
     if p.get("about"):
         _section(pdf, "About")
-        pdf.multi_cell(0, 5, pdf_safe(p["about"]))
+        _mcell(pdf, 5, pdf_safe(p["about"]))
 
     if p.get("experience"):
         _section(pdf, f"Experience ({len(p['experience'])})")
         for e in p["experience"][:12]:
             pdf.set_font("Helvetica", "B", 9.5)
-            pdf.multi_cell(0, 5, pdf_safe(f"{e.get('title', '')} - {e.get('company', '')}"))
+            _mcell(pdf, 5, pdf_safe(f"{e.get('title', '')} - {e.get('company', '')}"))
             meta = " | ".join(filter(None, (e.get("duration"), e.get("location"), e.get("employment_type"), e.get("workplace_type"))))
             if meta:
                 pdf.set_font("Helvetica", "I", 8.5)
                 pdf.set_text_color(100, 116, 139)
-                pdf.multi_cell(0, 4.5, pdf_safe(meta))
+                _mcell(pdf, 4.5, pdf_safe(meta))
                 pdf.set_text_color(30, 41, 59)
             if e.get("description"):
                 pdf.set_font("Helvetica", "", 8.5)
-                pdf.multi_cell(0, 4.3, pdf_safe(str(e["description"])[:500]))
+                _mcell(pdf, 4.3, pdf_safe(str(e["description"])[:500]))
             pdf.ln(1.5)
 
     if p.get("qualifications"):
         _section(pdf, f"Education ({len(p['qualifications'])})")
         for q in p["qualifications"][:8]:
             line = " | ".join(filter(None, (q.get("institution"), q.get("degree"), q.get("dates"), q.get("grade"))))
-            pdf.multi_cell(0, 5, pdf_safe(line))
+            _mcell(pdf, 5, pdf_safe(line))
 
     if p.get("skills"):
         _section(pdf, f"Skills ({len(p['skills'])})")
-        pdf.multi_cell(0, 5, pdf_safe(", ".join(filter(None, (skill_name(s) for s in p["skills"][:40])))))
+        _mcell(pdf, 5, pdf_safe(", ".join(filter(None, (skill_name(s) for s in p["skills"][:40])))))
 
     for label, key in (
         ("Certifications", "certifications"),
@@ -161,7 +172,7 @@ def _write_linkedin_profile_body(pdf: BrandedPDF, profile: dict[str, Any], analy
                 txt = " | ".join(str(v) for k, v in it.items() if v and k != "url")
             else:
                 txt = str(it)
-            pdf.multi_cell(0, 4.5, pdf_safe(f"* {txt[:240]}"))
+            _mcell(pdf, 4.5, pdf_safe(f"* {txt[:240]}"))
 
     if p.get("contact_info"):
         _section(pdf, "Contact & Social Info")
@@ -205,7 +216,7 @@ def generate_comment_report_pdf(title: str, report: dict[str, Any]) -> bytes:
     pdf.set_right_margin(12)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
-    pdf.multi_cell(0, 7, pdf_safe(title))
+    _mcell(pdf, 7, pdf_safe(title))
 
     _section(pdf, "Executive Summary")
     _kv(pdf, "Total Comments", report.get("total_customer_threads", 0))
@@ -234,7 +245,7 @@ def generate_comment_report_pdf(title: str, report: dict[str, Any]) -> bytes:
     kws = report.get("top_keywords") or []
     if kws:
         _section(pdf, "Top Keywords")
-        pdf.multi_cell(0, 5, pdf_safe(", ".join(f"{x['keyword']} ({x['count']})" for x in kws)))
+        _mcell(pdf, 5, pdf_safe(", ".join(f"{x['keyword']} ({x['count']})" for x in kws)))
 
     return _pdf_bytes(pdf)
 
@@ -262,9 +273,9 @@ def generate_person360_pdf(dossier: dict[str, Any]) -> bytes:
         for c in comments[:12]:
             head = f"[{c.get('sentiment', 'neutral').upper()} | {c.get('issue_category', 'other')} | {c.get('urgency', 'routine')}]"
             pdf.set_font("Helvetica", "B", 8.5)
-            pdf.multi_cell(0, 4.5, pdf_safe(head))
+            _mcell(pdf, 4.5, pdf_safe(head))
             pdf.set_font("Helvetica", "", 8.5)
-            pdf.multi_cell(0, 4.3, pdf_safe((c.get("message") or "")[:320]))
+            _mcell(pdf, 4.3, pdf_safe((c.get("message") or "")[:320]))
             pdf.ln(1)
 
     return _pdf_bytes(pdf)

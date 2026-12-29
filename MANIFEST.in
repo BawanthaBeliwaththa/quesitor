@@ -1,0 +1,10 @@
+include README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md requirements.txt .env.example
+include docker-compose.postgres.yml docker-compose.searxng.yml Dockerfile
+recursive-include static *
+recursive-include searxng *
+recursive-include osint-workbench/app *
+recursive-include osint-workbench/cli *
+include osint-workbench/config.yaml osint-workbench/pyproject.toml osint-workbench/Dockerfile osint-workbench/docker-compose.yml osint-workbench/README.md
+recursive-include browser-recon-demo/app *
+include browser-recon-demo/pyproject.toml browser-recon-demo/README.md
+global-exclude __pycache__ *.py[cod] *.db *.sqlite3 .env

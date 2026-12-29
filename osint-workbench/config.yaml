@@ -1,0 +1,34 @@
+# Local-first OSINT Workbench configuration.
+# By default, ALL outbound network calls are disabled. Nothing leaves localhost
+# unless you explicitly flip network.enabled AND the specific feature flag below.
+
+server:
+  host: "127.0.0.1"
+  port: 8787
+  allow_remote_urls: false
+
+network:
+  enabled: false
+
+reverse_search:
+  enabled: false
+  providers: [yandex, baidu]
+
+geo_prior:
+  model: "geoclip"
+  top_k: 8
+
+adsb:
+  lookup_enabled: false
+  providers: [airplanes_live, opensky]
+  search_radius_nm: 25
+
+bioacoustics:
+  gbif_lookup_enabled: false
+
+speech:
+  model: "base"
+
+uploads_allowed: true
+max_upload_mb: 200
+data_dir: "./data"

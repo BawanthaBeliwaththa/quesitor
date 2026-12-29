@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quesitor — Open-Source Intelligence &amp; Defensive Security Suite</title>
+<style>
+  :root {
+    --bg: #050912;
+    --bg-elev: #0b1222;
+    --card: rgba(14, 21, 38, 0.88);
+    --card-hover: rgba(20, 31, 54, 0.96);
+    --border: rgba(148, 163, 184, 0.13);
+    --border-strong: rgba(56, 189, 248, 0.35);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #6366f1;
+    --primary-2: #4f46e5;
+    --cyan: #38bdf8;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+    --radius: 15px;
+    --sidebar-w: 256px;
+  }
+  .hero-card {
+    background: linear-gradient(135deg, rgba(17,24,48,0.96) 0%, rgba(12,26,44,0.95) 60%, rgba(10,32,42,0.94) 100%);
+    border: 1px solid rgba(56,189,248,0.28);
+    border-radius: 18px;
+    padding: 24px 26px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .hero-title { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; background: linear-gradient(90deg, #f8fafc, #7dd3fc 55%, #a5b4fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero-search { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .hero-search input { flex: 1; min-width: 240px; padding: 12px 15px; font-size: 14px; border-radius: 11px; background: rgba(5,9,18,0.85); border-color: rgba(56,189,248,0.3); }
+  .mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 14px; }
+  .mod-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: transform 0.16s, border-color 0.16s, background 0.16s; display: flex; flex-direction: column; gap: 6px; }
+  .mod-card:hover { transform: translateY(-2px); border-color: rgba(56,189,248,0.45); background: var(--card-hover); }
+  .mod-icon { font-size: 18px; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(56,189,248,0.12); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.25); }
+  .img-drop { border: 2px dashed rgba(56,189,248,0.45); border-radius: 14px; padding: 26px; text-align: center; background: rgba(8,14,28,0.75); cursor: pointer; transition: 0.16s; }
+  .img-drop:hover, .img-drop.drag { border-color: var(--green); background: rgba(16,185,129,0.08); }
+  .swatch { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.2); display: inline-block; }
+  .q-footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: var(--bg);
+    background-image:
+      radial-gradient(at 0% 0%, rgba(99,102,241,0.16) 0, transparent 48%),
+      radial-gradient(at 100% 100%, rgba(6,182,212,0.12) 0, transparent 48%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    overflow-x: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-height: 100vh;
+    background: rgba(10, 15, 28, 0.94);
+    border-right: 1px solid var(--border);
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    z-index: 30;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding: 4px 8px 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .brand-logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--cyan));
+    display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    flex-shrink: 0;
+  }
+  .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand small { color: var(--muted); font-size: 11px; display: block; }
+  .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .nav-btn {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    padding: 10px 12px; border-radius: 10px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13.5px; font-weight: 500; text-align: left;
+    transition: all 0.16s ease;
+  }
+  .nav-btn:hover { background: rgba(99,102,241,0.09); color: var(--text); }
+  .nav-btn.active {
+    background: rgba(99,102,241,0.18);
+    border-color: rgba(99,102,241,0.35);
+    color: #e0e7ff;
+  }
+  .nav-left { display: flex; align-items: center; gap: 10px; }
+  .nav-badge {
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(148,163,184,0.16); color: var(--text); font-weight: 600;
+  }
+  .nav-badge.alert { background: rgba(239,68,68,0.22); color: #fca5a5; }
+  .sidebar-footer {
+    border-top: 1px solid var(--border); padding-top: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .sse-pill {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted);
+    padding: 6px 10px; border-radius: 8px; background: rgba(15,23,42,0.8);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.err { background: var(--red); }
+
+  /* Main */
+  .main { margin-left: var(--sidebar-w); flex: 1; padding: 24px 28px 60px; max-width: calc(100vw - var(--sidebar-w)); }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; margin-bottom: 22px; flex-wrap: wrap;
+  }
+  .page-title h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-title p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .search-wrap { position: relative; }
+  .search-wrap input {
+    width: 260px; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: rgba(15,23,42,0.85); color: var(--text);
+    font-size: 13px; outline: none;
+  }
+  .search-wrap input:focus { border-color: var(--primary); }
+
+  /* Buttons & Inputs */
+  .btn {
+    border: 1px solid var(--border); background: rgba(30,41,59,0.85); color: var(--text);
+    padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+    text-decoration: none;
+  }
+  .btn:hover { background: rgba(51,65,85,0.95); border-color: var(--border-strong); }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-2); border-color: var(--primary-2); }
+  .btn-cyan { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+  .btn-green { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+  .btn-danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  input, select, textarea {
+    background: rgba(15,23,42,0.9); border: 1px solid var(--border); color: var(--text);
+    border-radius: 9px; padding: 8px 11px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  textarea { resize: vertical; min-height: 76px; width: 100%; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 5px; font-weight: 500; }
+
+  /* Layout */
+  .view { display: none; }
+  .view.active { display: block; animation: fadeIn 0.18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .grid { display: grid; gap: 16px; }
+  .cols-4 { grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .cols-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; backdrop-filter: blur(12px);
+  }
+  .card-title {
+    font-size: 14px; font-weight: 600; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .mt-16 { margin-top: 16px; }
+  .mb-12 { margin-bottom: 12px; }
+  .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+
+  /* Badges */
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(148,163,184,0.16); color: #cbd5e1; white-space: nowrap;
+  }
+  .pill.pos, .pill.completed, .pill.confirmed, .pill.expert { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+  .pill.neg, .pill.urgent, .pill.failed { background: rgba(239,68,68,0.18); color: #fca5a5; }
+  .pill.neu, .pill.elevated, .pill.pending, .pill.moderate { background: rgba(245,158,11,0.18); color: #fcd34d; }
+  .pill.elite { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+  .pill.strong, .pill.in_progress, .pill.cyan { background: rgba(6,182,212,0.18); color: #67e8f9; }
+  .pill.primary { background: rgba(99,102,241,0.22); color: #c7d2fe; }
+
+  /* Bars */
+  .bar-row { margin-bottom: 9px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .bar-track { height: 7px; background: rgba(148,163,184,0.12); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--cyan)); transition: width 0.3s ease; }
+
+  /* Profile cards */
+  .profile-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    transition: border-color 0.16s, transform 0.16s;
+  }
+  .profile-card:hover { border-color: rgba(99,102,241,0.45); transform: translateY(-1px); }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 12px; object-fit: cover;
+    background: linear-gradient(135deg, var(--primary), var(--cyan));
+    display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff; flex-shrink: 0;
+  }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* Comments */
+  .comment-item {
+    border: 1px solid var(--border); border-radius: 11px; padding: 12px; margin-bottom: 10px;
+    background: rgba(15,23,42,0.55);
+  }
+  .comment-item.priority { border-color: rgba(239,68,68,0.45); background: rgba(127,29,29,0.14); }
+  .comment-item.page-reply { margin-left: 26px; border-color: rgba(6,182,212,0.3); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.78); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 880px; max-height: 88vh; overflow-y: auto;
+    background: #0f172a; border: 1px solid var(--border-strong); border-radius: 16px;
+    padding: 22px; box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .sec-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .sec-block h4 { font-size: 13px; color: #a5b4fc; margin-bottom: 8px; }
+
+  /* Toast */
+  .toast-box { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 80; }
+  .toast {
+    padding: 10px 15px; border-radius: 10px; font-size: 13px;
+    background: #1e293b; border: 1px solid var(--border-strong); color: #fff;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+  }
+  .toast.ok { border-color: rgba(16,185,129,0.5); }
+  .toast.err { border-color: rgba(239,68,68,0.55); }
+
+  .empty { text-align: center; padding: 28px; color: var(--muted); font-size: 13px; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .svg-center { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .trend-bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; padding-top: 10px; }
+  .trend-col { flex: 1; min-width: 24px; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; }
+  .trend-stack { width: 100%; max-width: 34px; border-radius: 5px 5px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; }
+  .trend-lbl { font-size: 10px; color: var(--muted); }
+  .code-pre { background: #020617; border: 1px solid var(--border); padding: 10px; border-radius: 9px; font-size: 11.5px; overflow-x: auto; max-height: 220px; color: #a5f3fc; }
+
+  @media (max-width: 900px) {
+    .sidebar { position: static; width: 100%; min-height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    body { flex-direction: column; }
+    .main { margin-left: 0; max-width: 100vw; padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo" style="font-size:18px;box-shadow:0 0 22px rgba(56,189,248,0.28)">Q</div>
+    <div>
+      <h1 style="letter-spacing:0.02em">Quesitor</h1>
+      <small>Inquire · Verify · Audit</small>
+    </div>
+  </div>
+  <nav class="nav" id="nav">
+    <button class="nav-btn active" data-view="overview"><span class="nav-left"><span>◈</span> All-in-One Overview</span><span class="nav-badge" id="b-overview">Live</span></button>
+    <button class="nav-btn" data-view="discovery"><span class="nav-left"><span>⌕</span> Universal Discovery</span><span class="nav-badge" id="b-disc">59</span></button>
+    <button class="nav-btn" data-view="images"><span class="nav-left"><span>◩</span> Image Lookup</span><span class="nav-badge" id="b-img">0</span></button>
+    <button class="nav-btn" data-view="osint"><span class="nav-left"><span>⬢</span> OSINT Workbench</span><span class="nav-badge" id="b-osint">0</span></button>
+    <button class="nav-btn" data-view="mobile"><span class="nav-left"><span>◧</span> Defensive Audit Kit</span></button>
+    <button class="nav-btn" data-view="reports"><span class="nav-left"><span>◫</span> Audit Reports</span></button>
+    <button class="nav-btn" data-view="linkedin"><span class="nav-left"><span>in</span> LinkedIn Personas</span><span class="nav-badge" id="b-li">0</span></button>
+    <button class="nav-btn" data-view="bucket"><span class="nav-left"><span>⏱</span> Task Bucket</span><span class="nav-badge" id="b-q">0</span></button>
+    <button class="nav-btn" data-view="facebook"><span class="nav-left"><span>f</span> Meta / FB Intel</span><span class="nav-badge" id="b-fb">0</span></button>
+    <button class="nav-btn" data-view="analyzer"><span class="nav-left"><span>✦</span> Comment Analyzer</span><span class="nav-badge alert" id="b-prio">0</span></button>
+    <button class="nav-btn" data-view="intel360"><span class="nav-left"><span>◎</span> Cross-Platform 360</span><span class="nav-badge" id="b-link">0</span></button>
+    <button class="nav-btn" data-view="browser"><span class="nav-left"><span>◉</span> Privacy Auditor</span></button>
+    <button class="nav-btn" data-view="settings"><span class="nav-left"><span>⚙</span> Settings &amp; API</span></button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sse-pill"><span class="dot" id="sse-dot"></span><span id="sse-text">Connecting live stream...</span></div>
+    <div class="flex" style="gap:6px">
+      <a class="btn btn-sm" style="flex:1;justify-content:center" href="/docs" target="_blank">Swagger</a>
+      <a class="btn btn-sm" style="flex:1;justify-content:center" href="/redoc" target="_blank">ReDoc</a>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div class="page-title">
+      <h2 id="view-heading">Command Overview</h2>
+      <p id="view-sub">Unified LinkedIn Persona & Facebook Comment Intelligence</p>
+    </div>
+    <div class="topbar-actions">
+      <div class="search-wrap">
+        <input id="global-search" type="search" placeholder="Global search profiles, posts, comments...">
+      </div>
+      <button class="btn btn-sm" onclick="refreshCurrent()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <!-- 1. ALL-IN-ONE OVERVIEW -->
+  <section class="view active" id="view-overview">
+    <div class="hero-card mb-12">
+      <div class="flex between">
+        <div>
+          <div class="hero-title">Quesitor Command Center</div>
+          <p class="muted" style="margin-top:4px;font-size:13.5px">All-in-one public discovery across every industry, local-first image provenance, AI synthesis &amp; defensive security auditing.</p>
+        </div>
+        <div class="flex" id="ov-health-strip"></div>
+      </div>
+      <div class="hero-search">
+        <input id="ov-uni-q" type="search" placeholder="Search any person, artist, doctor, athlete, company, domain, URL, or IP..." onkeydown="if(event.key==='Enter') heroSearchDiscovery()">
+        <button class="btn btn-primary" onclick="heroSearchDiscovery()">⌕ Search All Sources</button>
+        <button class="btn btn-cyan" onclick="heroSearchOsint()">⚡ OSINT + AI Brief</button>
+        <label class="btn btn-green" style="margin:0;cursor:pointer">◩ Drop / Upload Image<input type="file" accept="image/*" hidden onchange="heroUploadImage(this.files[0])"></label>
+      </div>
+    </div>
+
+    <div class="grid cols-4" id="ov-kpis" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))"></div>
+
+    <div class="mod-grid mt-16">
+      <div class="mod-card" onclick="switchView('discovery')"><div class="mod-icon">⌕</div><strong>Universal Discovery</strong><span class="muted">59 providers across social, arts, sports, medical, legal, gov &amp; tech.</span></div>
+      <div class="mod-card" onclick="switchView('images')"><div class="mod-icon" style="color:#6ee7b7;background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.28)">◩</div><strong>Image Lookup &amp; EXIF</strong><span class="muted">Perceptual dHash, GPS landmarks, Wikimedia matches &amp; reverse-search hub.</span></div>
+      <div class="mod-card" onclick="switchView('osint')"><div class="mod-icon" style="color:#c4b5fd;background:rgba(139,92,246,0.12);border-color:rgba(139,92,246,0.28)">⬢</div><strong>OSINT Workbench</strong><span class="muted">77 research adapters, DNS/TLS/RDAP, ENF audio &amp; AI Search Briefs.</span></div>
+      <div class="mod-card" onclick="switchView('mobile')"><div class="mod-icon" style="color:#fcd34d;background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.28)">◧</div><strong>Defensive Audit Kit</strong><span class="muted">ADB, APK/IPA MASVS, passive Web/TLS posture &amp; config secret scans.</span></div>
+      <div class="mod-card" onclick="switchView('facebook')"><div class="mod-icon">f</div><strong>Meta &amp; LinkedIn Intel</strong><span class="muted">Authorized Graph v27.0 comments, multilingual NLP &amp; 360 links.</span></div>
+      <div class="mod-card" onclick="switchView('browser')"><div class="mod-icon" style="color:#f9a8d4;background:rgba(236,72,153,0.12);border-color:rgba(236,72,153,0.28)">◉</div><strong>Privacy Auditor</strong><span class="muted">Stateless, consent-first browser API &amp; fingerprint transparency demo.</span></div>
+    </div>
+
+    <div class="grid cols-2 mt-16">
+      <div class="card">
+        <div class="card-title"><span>Social Comment Sentiment</span><span class="pill cyan" id="ov-sent-avg">Avg: 0.50</span></div>
+        <div class="svg-center" id="ov-sentiment-chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Top Issue Categories</span><span class="pill primary" id="ov-preset-pill">telecom</span></div>
+        <div id="ov-issues-bars"></div>
+      </div>
+    </div>
+    <div class="grid cols-3 mt-16">
+      <div class="card">
+        <div class="card-title"><span>Top Ranked Personas</span></div>
+        <div id="ov-top-li"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Recent Security Audits</span></div>
+        <div id="ov-recent-audits"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>SLA &amp; Field Health</span></div>
+        <div id="ov-fields-bars" class="mb-12"></div>
+        <div id="ov-sla-box"></div>
+      </div>
+    </div>
+    <footer class="q-footer">
+      <span><strong>Quesitor</strong> — Open-Source Intelligence &amp; Defensive Security Suite · MIT License</span>
+      <span>Localhost-first · Zero private scraping · Zero auto-uploads</span>
+    </footer>
+  </section>
+
+  <!-- 1b. IMAGE INTELLIGENCE & REVERSE-SEARCH HUB -->
+  <section class="view" id="view-images">
+    <div class="card mb-12">
+      <div class="card-title"><span>Image Provenance, Perceptual Hashing &amp; World Match Lookup</span><span class="pill pos">Local-First · Zero Auto-Upload</span></div>
+      <div class="form-row">
+        <div><label>Optional Keyword / Landmark / Caption Clue (improves public world matches)</label><input id="img-clue" placeholder="e.g. Eiffel Tower, Colombo Lotus Tower, vintage car"></div>
+        <div style="display:flex;align-items:flex-end;gap:14px;padding-bottom:8px">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" id="img-pub" checked> Query Wikimedia &amp; Wikipedia GPS/keyword indexes</label>
+        </div>
+      </div>
+      <div class="img-drop" id="img-dropzone">
+        <h3>Drop any image here or click to analyze</h3>
+        <p class="muted" style="margin-top:4px">Extracts SHA-256, MD5, perceptual dHash/aHash, dominant palette, EXIF/GPS coordinates, local duplicate matches, and worldwide public media/landmark hits. Image bytes never leave localhost automatically.</p>
+        <input type="file" id="img-file-input" hidden accept="image/*">
+      </div>
+    </div>
+    <div id="img-results" style="display:none">
+      <div class="grid cols-2 mb-12">
+        <div class="card">
+          <div class="card-title"><span id="img-res-title">Preview &amp; Metadata</span><span class="pill cyan" id="img-res-dims"></span></div>
+          <img id="img-preview" alt="Uploaded preview" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--border);display:block;margin-bottom:10px">
+          <div id="img-palette" class="flex mb-12"></div>
+          <div id="img-hashes" class="muted" style="line-height:1.8;font-size:12px;word-break:break-all"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>EXIF, GPS &amp; Reverse-Search Launchers</span></div>
+          <div id="img-exif" class="muted mb-12" style="line-height:1.8"></div>
+          <div class="sec-block">
+            <h4>Global Visual Search Engines (open manually — private-safe)</h4>
+            <div id="img-rev-links" class="flex" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid cols-2 mb-12">
+        <div class="card">
+          <div class="card-title"><span>World Public Matches (Wikimedia / Wikipedia / OSM)</span><span class="pill pos" id="img-wm-count">0</span></div>
+          <div id="img-world-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Local Perceptual-Hash Duplicate Matches</span><span class="pill" id="img-lm-count">0</span></div>
+          <div id="img-local-list"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>Local Image Hash Index</span><button class="btn btn-danger btn-sm" onclick="clearImageIndex()">Clear Index</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Filename</th><th>Size</th><th>dHash</th><th>SHA-256</th><th>Indexed At</th></tr></thead><tbody id="img-idx-tbody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 2. LINKEDIN PERSONAS -->
+  <section class="view" id="view-linkedin">
+    <div class="card mb-12">
+      <div class="flex between">
+        <div class="flex">
+          <input id="li-search" type="search" placeholder="Filter name, headline, skill..." style="width:230px">
+          <select id="li-field"><option value="">All Fields</option></select>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer">
+            <input type="checkbox" id="li-sl-only"> Sri Lanka Only
+          </label>
+          <button class="btn btn-primary btn-sm" onclick="loadLinkedIn()">Apply</button>
+        </div>
+        <div class="flex">
+          <button class="btn btn-sm" onclick="openImportModal()">+ Import JSON</button>
+          <a class="btn btn-sm" href="/api/v1/linkedin/export/csv">CSV</a>
+          <a class="btn btn-sm" href="/api/v1/linkedin/export/json">JSON</a>
+          <a class="btn btn-sm" href="/api/v1/linkedin/export/pdf">Bulk PDF</a>
+        </div>
+      </div>
+    </div>
+    <div class="grid cols-3" id="li-grid"></div>
+  </section>
+
+  <!-- 3. SCRAPER & TASK BUCKET -->
+  <section class="view" id="view-bucket">
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-title"><span>LinkedIn Browser Session Control</span><span class="pill" id="sc-status-pill">Not Initialized</span></div>
+        <div class="form-row">
+          <div><label>Session Name</label><input id="sc-session" value="default"></div>
+          <div><label>Mode</label><select id="sc-headless"><option value="true">Headless</option><option value="false">Visible Browser</option></select></div>
+        </div>
+        <div class="flex mb-12">
+          <button class="btn btn-primary btn-sm" onclick="initScraper()">Initialize Browser</button>
+          <button class="btn btn-danger btn-sm" onclick="closeScraper()">Close Browser</button>
+        </div>
+        <div class="sec-block">
+          <h4>Authenticate (uses .env or form below — no hardcoded passwords)</h4>
+          <div class="form-row">
+            <div><label>LinkedIn Email</label><input id="sc-email" type="email" placeholder="Optional if set in .env"></div>
+            <div><label>Password</label><input id="sc-pass" type="password" placeholder="Optional if set in .env"></div>
+          </div>
+          <div class="flex mb-12"><button class="btn btn-green btn-sm" onclick="loginScraper()">Login</button></div>
+          <div class="form-row">
+            <div><label>Or li_at Session Cookie</label><input id="sc-cookie" placeholder="Paste li_at cookie value"></div>
+            <div><label>2FA Email PIN</label><input id="sc-pin" placeholder="6-digit PIN if prompted"></div>
+          </div>
+          <div class="flex">
+            <button class="btn btn-cyan btn-sm" onclick="loginCookie()">Login via Cookie</button>
+            <button class="btn btn-sm" onclick="submitPin()">Submit PIN</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Enqueue Scrape Tasks (Task Bucket)</span><span class="pill" id="wk-pill">Worker Idle</span></div>
+        <label>Names or LinkedIn Profile URLs (one per line)</label>
+        <textarea id="bk-input" placeholder="Jane Doe&#10;https://www.linkedin.com/in/example"></textarea>
+        <div class="flex mt-16 between">
+          <div class="flex">
+            <button class="btn btn-primary btn-sm" onclick="addBucketTasks()">+ Add to Bucket</button>
+            <button class="btn btn-sm" onclick="pauseWorker()">Pause</button>
+            <button class="btn btn-green btn-sm" onclick="resumeWorker()">Resume</button>
+            <button class="btn btn-sm" onclick="clearFinishedTasks()">Clear Done</button>
+          </div>
+          <div class="flex">
+            <label style="margin:0">Rest (s)</label>
+            <input id="bk-rest" type="number" min="0" max="600" style="width:70px" value="30">
+            <button class="btn btn-sm" onclick="saveRestConfig()">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-16">
+      <div class="card-title"><span>Task Queue</span><span class="muted" id="bk-summary"></span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Query</th><th>Type</th><th>Status</th><th>Found</th><th>Result / Error</th><th>Action</th></tr></thead>
+          <tbody id="bk-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. FACEBOOK INTELLIGENCE -->
+  <section class="view" id="view-facebook">
+    <div class="card mb-12" id="fb-page-card">
+      <div class="flex between">
+        <div>
+          <h3 id="fb-page-name">Facebook Page</h3>
+          <p class="muted" id="fb-page-meta">Connect FB_PAGE_ID & FB_PAGE_ACCESS_TOKEN in Settings &amp; API, or import a real comments CSV.</p>
+        </div>
+        <div class="flex">
+          <input id="fb-max-posts" type="number" value="25" min="1" max="200" style="width:78px" title="Max posts to sync">
+          <button class="btn btn-primary btn-sm" onclick="syncFacebook()">↻ Sync Page & Posts</button>
+          <a class="btn btn-sm" href="/api/v1/facebook/comments/export/csv">Export Comments CSV</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-title"><span>Synced Posts</span><input id="fb-post-q" placeholder="Filter posts..." style="width:170px" oninput="loadFacebookPosts()"></div>
+        <div id="fb-posts-list" style="max-height:560px;overflow-y:auto"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span id="fb-comm-heading">Comments Stream (All Posts)</span>
+          <div class="flex">
+            <select id="fb-f-sent" onchange="loadFacebookComments()"><option value="">All Sentiment</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select>
+            <select id="fb-f-urg" onchange="loadFacebookComments()"><option value="">All Urgency</option><option value="urgent">Urgent</option><option value="elevated">Elevated</option><option value="routine">Routine</option></select>
+            <select id="fb-f-lang" onchange="loadFacebookComments()"><option value="">All Lang</option><option value="en">EN</option><option value="si">SI</option><option value="ta">TA</option><option value="mixed">Singlish/Mixed</option></select>
+            <label style="display:flex;align-items:center;gap:4px;margin:0;cursor:pointer"><input type="checkbox" id="fb-f-prio" onchange="loadFacebookComments()"> Priority</label>
+          </div>
+        </div>
+        <div id="fb-comments-list" style="max-height:560px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <div class="card mt-16">
+      <div class="card-title"><span>Recent Meta Webhook Events</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Type</th><th>Signature</th><th>Received</th><th>Payload</th></tr></thead>
+          <tbody id="fb-webhooks-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ANALYZER & REPORTS -->
+  <section class="view" id="view-analyzer">
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-title"><span>Live Comment Analyzer Playground</span><span class="pill cyan">EN · SI · TA · Singlish</span></div>
+        <label>Test any customer comment</label>
+        <textarea id="an-text" placeholder="e.g. Why is my 4G data dropping in Colombo?! Fix ASAP or I am switching to Dialog!"></textarea>
+        <div class="form-row mt-16">
+          <div><label>Issue Preset</label><select id="an-preset"></select></div>
+          <div><label>Backend</label><select id="an-backend"><option value="auto">Auto (Ollama → Gemini → OpenAI → Heuristic)</option><option value="heuristic">Heuristic (Instant Local)</option><option value="ollama_typesafe">Ollama Tev1 / TypeSafe</option><option value="gemini">Gemini API</option><option value="openai">OpenAI Compatible</option></select></div>
+        </div>
+        <div class="flex">
+          <button class="btn btn-primary btn-sm" onclick="runLiveAnalyze()">✦ Analyze Comment</button>
+          <button class="btn btn-sm" onclick="reanalyzeAll()">↻ Re-Analyze All DB Comments</button>
+          <a class="btn btn-sm" href="/api/v1/facebook/reports/overview/pdf">Export Report PDF</a>
+        </div>
+        <div id="an-live-result" class="mt-16"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Daily Sentiment Trend</span><span class="pill" id="an-peak-pill">Peak: -</span></div>
+        <div class="trend-bars" id="an-trend-chart"></div>
+        <div class="sec-block">
+          <h4>Top Keywords & Aspects</h4>
+          <div class="flex" id="an-keywords"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols-3 mt-16">
+      <div class="card"><div class="card-title"><span>Languages Detected</span></div><div id="an-lang-bars"></div></div>
+      <div class="card"><div class="card-title"><span>Customer Intents</span></div><div id="an-intent-bars"></div></div>
+      <div class="card"><div class="card-title"><span>Urgency Distribution</span></div><div id="an-urg-bars"></div></div>
+    </div>
+
+    <div class="grid cols-2 mt-16">
+      <div class="card">
+        <div class="card-title"><span>Repeat Commenters, VIPs & Churn Risks</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Author</th><th>Comments</th><th>Posts</th><th>Avg Sent</th><th>Max Churn</th><th>Top Issues</th></tr></thead>
+            <tbody id="an-repeat-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Configurable Issue Presets</span></div>
+        <div id="an-presets-list" class="mb-12"></div>
+        <div class="sec-block">
+          <h4>Create / Update Custom Preset</h4>
+          <div class="form-row">
+            <div><label>Key</label><input id="pr-key" placeholder="retail_support"></div>
+            <div><label>Display Name</label><input id="pr-name" placeholder="Retail & E-Commerce"></div>
+          </div>
+          <label>Categories (comma-separated, e.g. shipping, quality, refund)</label>
+          <input id="pr-cats" style="width:100%;margin-bottom:8px" placeholder="shipping, quality, refund, store">
+          <label>Keywords JSON (e.g. {"shipping":["late","courier"]})</label>
+          <textarea id="pr-kws" placeholder='{"shipping":["late","courier"],"refund":["money back","refund"]}'></textarea>
+          <button class="btn btn-primary btn-sm mt-16" onclick="saveCustomPreset()">Save Preset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. CROSS-PLATFORM 360 -->
+  <section class="view" id="view-intel360">
+    <div class="card mb-12">
+      <div class="card-title"><span>Auto-Suggested Identity Matches (Facebook ↔ LinkedIn)</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>LinkedIn Profile</th><th>Facebook Commenter</th><th>Method</th><th>Confidence</th><th>FB Activity</th><th>Action</th></tr></thead>
+          <tbody id="i360-sugg-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-title"><span>Confirmed Identity Links</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>LinkedIn Person</th><th>FB Author</th><th>Method</th><th>Action</th></tr></thead>
+            <tbody id="i360-links-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Manual Identity Link</span></div>
+        <div class="form-row">
+          <div><label>LinkedIn Profile</label><select id="ml-li"></select></div>
+          <div><label>FB Author Key (ID or name)</label><input id="ml-fb-key" placeholder="fb_user_123"></div>
+        </div>
+        <div class="form-row">
+          <div><label>FB Author Display Name</label><input id="ml-fb-name" placeholder="Kasun Perera"></div>
+          <div><label>Notes</label><input id="ml-notes" placeholder="Confirmed via domain match"></div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="createManualLink()">Create Confirmed Link</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6b. AUTHORIZED DISCOVERY -->
+  <section class="view" id="view-discovery">
+    <div class="card mb-12">
+      <div class="card-title"><span>Authorized Public-Information Discovery</span><span class="pill cyan">Consent-gated · Audited · No Scraping</span></div>
+      <div class="form-row">
+        <div><label>Full Name</label><input id="disc-name" placeholder="e.g. Kamal Perera"></div>
+        <div><label>Mobile Number (optional, E.164 or local)</label><input id="disc-phone" placeholder="e.g. +94771234567"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Public Username (optional)</label><input id="disc-user" placeholder="e.g. kamalperera"></div>
+        <div><label>Public Profile URL (optional)</label><input id="disc-url" placeholder="https://www.linkedin.com/in/..."></div>
+      </div>
+      <div class="form-row">
+        <div><label>Organization / Company Filter (optional — boosts accuracy)</label><input id="disc-org" placeholder="e.g. Microsoft, University of Colombo"></div>
+        <div><label>City / Country Filter (optional — disambiguates namesakes)</label><input id="disc-loc" placeholder="e.g. Netherlands, Colombo, Sri Lanka"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Industry / Search Profile</label><select id="disc-profile">
+          <option value="all">All Sources — Every Industry (59 providers: tech &amp; non-tech)</option>
+          <option value="general">Everyone &amp; Social (news, social, Wikipedia, archive)</option>
+          <option value="arts_media">Arts, Film, Music &amp; Books (TVMaze, MusicBrainz, iTunes, Open Library, IMDb, Goodreads, Spotify, Behance)</option>
+          <option value="business_legal">Business, Legal &amp; Gov (GLEIF, Federal Register, Forbes, BBC, Crunchbase, LinkedIn)</option>
+          <option value="medical_academic">Doctors &amp; Academics (PubMed, ClinicalTrials.gov, OpenAlex, ORCID, ResearchGate)</option>
+          <option value="sports">Sports &amp; Athletes (TheSportsDB, ESPN, BBC, Instagram, YouTube, TikTok)</option>
+          <option value="tech">Tech &amp; Developers (GitHub, GitLab, Stack Overflow, HN, Bluesky, Keybase)</option>
+        </select></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;padding-bottom:8px">
+          <button class="btn btn-sm" onclick="exportDiscoveryJson()">Export Dossier JSON</button>
+          <button class="btn btn-sm" onclick="exportDiscoveryCsv()">Export Findings CSV</button>
+        </div>
+      </div>
+      <div class="flex mb-12">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" id="disc-consent"> I confirm explicit consent / authorization for contact-info search</label>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" id="disc-pub" checked> Auto-run all ready public APIs + AI summary + World Search Links automatically</label>
+      </div>
+      <div class="flex">
+        <button class="btn btn-primary btn-sm" onclick="runDiscovery()">⌕ Search Everything (Press Enter)</button>
+        <button class="btn btn-sm" onclick="clearDiscCache()">Clear Cache</button>
+        <a class="btn btn-sm" href="/api/v1/discovery/records/export/csv">Export Records CSV</a>
+        <span class="muted" id="disc-status"></span>
+      </div>
+    </div>
+    <div class="card mb-12" id="disc-ai-card" style="display:none;border-color:rgba(16,185,129,0.4)">
+      <div class="card-title"><span>⚡ AI Search Synthesis Brief</span><span class="pill pos" id="disc-ai-backend">local_extractive</span></div>
+      <div id="disc-ai-summary" style="white-space:pre-wrap;font-size:13px;line-height:1.6;margin-bottom:8px"></div>
+      <button class="btn btn-sm" onclick="copyDiscAiPrompt()">Copy Deep-Research Prompt (Gemini / Perplexity)</button>
+    </div>
+    <div class="card mb-12">
+      <div class="card-title"><span id="disc-findings-title">Matched Public Findings (never auto-merged)</span><span class="pill cyan" id="disc-findings-count">0 shown</span></div>
+      <div id="disc-acc-bar" class="muted mb-12" style="display:none;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#0f172a;font-size:12px"></div>
+      <div class="flex mb-12" style="align-items:center;justify-content:space-between">
+        <div id="disc-src-filters" class="flex"></div>
+        <div class="flex" style="flex-shrink:0">
+          <label style="display:flex;align-items:center;gap:5px;margin:0;cursor:pointer;font-size:12px"><input type="checkbox" id="disc-hide-noise" checked onchange="renderDiscFindings()"> Hide low-relevance</label>
+          <select id="disc-sort" style="padding:5px 8px;font-size:12px;background:#0f172a;color:var(--text);border:1px solid var(--border);border-radius:6px" onchange="renderDiscFindings()">
+            <option value="confidence">Sort: Best Match</option>
+            <option value="date">Sort: Most Recent</option>
+            <option value="source">Sort: Source</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Name &amp; Signals</th><th>Source</th><th>Confidence</th><th>Level</th><th>Details &amp; URL</th></tr></thead><tbody id="disc-tbody"><tr><td colspan="5" class="empty">Enter a name or username above and press Enter — APIs, AI brief, and World Search &amp; Social Links run automatically.</td></tr></tbody></table></div>
+    </div>
+    <div class="card mb-12" id="disc-world-card" style="display:none">
+      <div class="card-title"><span id="disc-world-title">World Search Engines &amp; Social Media Directory</span><span class="pill cyan" id="disc-world-count">0 links</span></div>
+      <p class="muted mb-12">Auto-populated with every query. Publicly indexed LinkedIn, Facebook, Instagram, TikTok, YouTube, X, Medium, Substack &amp; Quora results are already pulled inline above via official public RSS feeds. Use these links to browse other global/regional engines or configure SearXNG / Brave / Gemini in Settings for broader web results.</p>
+      <div class="flex mb-12">
+        <input id="dw-filter" type="search" style="flex:1;min-width:220px" placeholder="Filter platforms (e.g. tiktok, yandex, linkedin, bluesky, scholar, site:)..." oninput="filterWorldLinks()">
+      </div>
+      <div class="flex mb-12" style="align-items:center">
+        <span class="muted"><strong>Browser Packs (Incognito-ready):</strong></span>
+        <span style="display:inline-flex;gap:3px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:#0f172a"><button class="btn btn-sm" style="padding:2px 6px;font-size:10.5px;border:0" onclick="openWorldPack('Core Web')">↗ Core Web</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('chrome','Core Web')">Chrome</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('firefox','Core Web')">FF</button></span>
+        <span style="display:inline-flex;gap:3px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:#0f172a"><button class="btn btn-sm" style="padding:2px 6px;font-size:10.5px;border:0" onclick="openWorldPack('AI Search')">↗ AI Search</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('chrome','AI Search')">Chrome</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('firefox','AI Search')">FF</button></span>
+        <span style="display:inline-flex;gap:3px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:#0f172a"><button class="btn btn-sm" style="padding:2px 6px;font-size:10.5px;border:0" onclick="openWorldPack('Social Public')">↗ Social Public</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('chrome','Social Public')">Chrome</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('firefox','Social Public')">FF</button></span>
+        <span style="display:inline-flex;gap:3px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:#0f172a"><button class="btn btn-sm" style="padding:2px 6px;font-size:10.5px;border:0" onclick="openWorldPack('Companies')">↗ Companies</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('chrome','Companies')">Chrome</button><button class="btn btn-sm" style="padding:2px 5px;font-size:10px" onclick="copyWorldPackCmd('firefox','Companies')">FF</button></span>
+      </div>
+      <div id="dw-cats" class="flex mb-12"></div>
+      <div id="dw-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:460px;overflow-y:auto"></div>
+    </div>
+    <details class="card mb-12">
+      <summary style="cursor:pointer;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center"><span>Auto-API Provider Registry &amp; Per-Source Status</span><span class="pill cyan" id="disc-prov-pill">Loading...</span></summary>
+      <div class="flex" style="margin:12px 0"><button class="btn btn-sm" onclick="loadDiscProviders()">↻ Refresh Status</button></div>
+      <div class="table-wrap" style="max-height:240px;overflow-y:auto;margin-bottom:12px"><table><thead><tr><th>Provider</th><th>Category</th><th>Mode</th><th>Status</th><th>Calls / Cache</th><th>Latency</th></tr></thead><tbody id="disc-prov-tbody"></tbody></table></div>
+      <div class="grid cols-2" id="disc-sources-box"></div>
+    </details>
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-title"><span>Add Authorized Internal Record</span></div>
+        <div class="form-row">
+          <div><label>Full Name</label><input id="ar-name" placeholder="Jane Doe"></div>
+          <div><label>Phone (optional)</label><input id="ar-phone" placeholder="+94771234567"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Organization</label><input id="ar-org" placeholder="Acme Corp"></div>
+          <div><label>Source URL</label><input id="ar-url" placeholder="https://example.org/team"></div>
+        </div>
+        <button class="btn btn-green btn-sm" onclick="addAuthRecord()">+ Save Record</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Privacy-Safe Audit Log (phones hashed)</span><button class="btn btn-danger btn-sm" onclick="clearDiscAudit()">Clear</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Query</th><th>Phone?</th><th>Consent</th><th>Results</th><th>Time</th></tr></thead><tbody id="disc-audit-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6c. MOBILE SECURITY TESTING -->
+  <section class="view" id="view-mobile">
+    <div class="card mb-12">
+      <div class="card-title"><span>Authorization &amp; Testing Scope</span><span class="pill cyan" id="mob-tools-pill">Checking tools...</span></div>
+      <div class="form-row">
+        <div style="grid-column:span 2"><label>Defined Scope Note (app / owned device)</label><input id="mob-scope-note" placeholder="e.g. Owned Pixel test device / internal staging APK v2.1"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="mob-scope-ok"> I confirm I own or have explicit written authorization to assess this device or binary.</label>
+    </div>
+
+    <div class="grid cols-3 mb-12">
+      <div class="card">
+        <div class="card-title"><span>Connected Devices (ADB)</span></div>
+        <p class="muted mb-12">Detects authorized Android test devices via ADB (read-only metadata &amp; user-installed packages).</p>
+        <button class="btn btn-primary btn-sm" onclick="scanAdbDevices()">Detect ADB Devices</button>
+        <div id="mob-adb-out" class="muted mt-16"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Android APK Static Analysis</span></div>
+        <p class="muted mb-12">Inspects manifest flags, permissions, exported components, cleartext/NSC, WebView &amp; hardcoded secret patterns.</p>
+        <input type="file" id="mob-apk-file" accept=".apk,.zip">
+        <button class="btn btn-green btn-sm mt-16" onclick="uploadMobileBinary('apk')">Analyze APK</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>iOS IPA Static Analysis</span></div>
+        <p class="muted mb-12">Inspects <code>Info.plist</code> ATS rules, URL schemes, File Sharing, location usage keys &amp; secret patterns.</p>
+        <input type="file" id="mob-ipa-file" accept=".ipa,.zip">
+        <button class="btn btn-cyan btn-sm mt-16" onclick="uploadMobileBinary('ipa')">Analyze IPA</button>
+      </div>
+    </div>
+
+    <div class="grid cols-2 mb-12">
+      <div class="card">
+        <div class="card-title"><span>Passive Web / TLS Posture Audit</span><span class="pill cyan">Read-Only · ASVS</span></div>
+        <p class="muted mb-12">Single GET check for TLS version/expiry, HSTS/CSP/XFO headers, cookie flags, CORS wildcards &amp; server version banners (SSRF-guarded, Grade A+ to F).</p>
+        <input id="mob-web-url" style="width:100%;margin-bottom:8px" placeholder="https://example.org (or http://127.0.0.1:8000)">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:10px;font-size:12px"><input type="checkbox" id="mob-web-local"> Allow local dev server (<code>127.0.0.1</code> / <code>localhost</code>)</label>
+        <button class="btn btn-primary btn-sm" onclick="runWebPostureAudit()">Run Posture Audit</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Config / Source Secret &amp; Hygiene Scan</span><span class="pill pos">Secrets Redacted</span></div>
+        <p class="muted mb-12">Scans uploaded <code>.env</code>, <code>.json</code>, <code>.yaml</code>, <code>.xml</code>, <code>.py</code>, <code>.js</code>, or <code>.zip</code> for accidentally committed keys, debug flags, weak crypto &amp; <code>verify=False</code>.</p>
+        <input type="file" id="mob-cfg-file" accept=".env,.json,.yaml,.yml,.xml,.toml,.ini,.properties,.py,.js,.ts,.conf,.txt,.zip">
+        <button class="btn btn-green btn-sm mt-16" onclick="uploadConfigScan()">Scan Config / Archive</button>
+      </div>
+    </div>
+
+    <div class="card mb-12" id="mob-result-card" style="display:none">
+      <div class="card-title"><span id="mob-res-title">Latest Assessment</span><span class="pill" id="mob-res-score"></span></div>
+      <div class="table-wrap"><table><thead><tr><th>Severity</th><th>MASVS / MASTG</th><th>Finding &amp; Evidence</th><th>Remediation</th></tr></thead><tbody id="mob-res-tbody"></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>OWASP MASVS v2.0 Control Checklist</span><span class="pill">Interactive</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Control</th><th>Domain</th><th>Requirement</th><th>Status</th></tr></thead><tbody id="mob-masvs-tbody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 6d. VULNERABILITY REPORTS -->
+  <section class="view" id="view-reports">
+    <div class="card">
+      <div class="card-title"><span>Persisted Mobile Vulnerability Assessments</span><button class="btn btn-sm" onclick="loadMobReports()">↻ Refresh</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Target</th><th>Platform</th><th>Risk Score</th><th>Findings (C/H/M/L)</th><th>Date</th><th>Actions</th></tr></thead><tbody id="rep-tbody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 6e. EMBEDDED OSINT WORKBENCH -->
+  <section class="view" id="view-osint">
+    <div class="card" style="padding:0;overflow:hidden;border-radius:14px">
+      <iframe id="frame-osint" src="about:blank" style="width:100%;height:calc(100vh - 150px);border:0;display:block;background:#0b1120" title="OSINT Workbench"></iframe>
+    </div>
+  </section>
+
+  <!-- 6f. EMBEDDED BROWSER PRIVACY AUDITOR -->
+  <section class="view" id="view-browser">
+    <div class="card" style="padding:0;overflow:hidden;border-radius:14px">
+      <iframe id="frame-browser" src="about:blank" allow="geolocation; camera" style="width:100%;height:calc(100vh - 150px);border:0;display:block;background:#f8fafc" title="Browser Privacy Auditor"></iframe>
+    </div>
+  </section>
+
+  <!-- 7. SETTINGS & API -->
+  <section class="view" id="view-settings">
+    <div class="grid cols-3" id="set-cards"></div>
+    <div class="grid cols-2 mt-16">
+      <div class="card">
+        <div class="card-title"><span>Live Connector Setup (writes to .env)</span></div>
+        <div class="form-row">
+          <div><label>Facebook Page ID</label><input id="env-fb-pid" placeholder="e.g. 1234567890"></div>
+          <div><label>Meta Graph Version</label><input id="env-fb-ver" value="v27.0"></div>
+        </div>
+        <label>Facebook Page Access Token</label>
+        <input id="env-fb-tok" type="password" style="width:100%;margin-bottom:8px" placeholder="Leave blank to keep existing">
+        <label>LinkedIn li_at Session Cookie (optional)</label>
+        <input id="env-li-at" type="password" style="width:100%;margin-bottom:8px" placeholder="Leave blank to keep existing">
+        <div class="form-row">
+          <div><label>Ollama Base URL</label><input id="env-ollama-url" value="http://localhost:11434"></div>
+          <div><label>Ollama Model</label><input id="env-ollama-model" value="tev1:0.8b"></div>
+        </div>
+        <label>SearXNG Local Metasearch URL (optional — e.g. <code>http://127.0.0.1:8888</code> via <code>start_searxng.bat</code>)</label>
+        <input id="env-searxng-url" style="width:100%;margin-bottom:8px" placeholder="http://127.0.0.1:8888">
+        <label>Brave Search API Key (optional — independent web index inside app)</label>
+        <input id="env-brave-key" type="password" style="width:100%;margin-bottom:8px" placeholder="Leave blank to keep existing">
+        <label>Gemini API Key (optional — enables live Gemini Search Grounding &amp; AI analyzer)</label>
+        <input id="env-gemini-key" type="password" style="width:100%;margin-bottom:8px" placeholder="Leave blank to keep existing">
+        <div class="form-row">
+          <div><label>Google CSE API Key (optional)</label><input id="env-gcse-key" type="password" placeholder="Leave blank to keep existing"></div>
+          <div><label>Google CSE CX ID (optional)</label><input id="env-gcse-cx" placeholder="Programmable Search Engine ID"></div>
+        </div>
+        <div class="flex">
+          <button class="btn btn-primary btn-sm" onclick="saveEnvConfig()">Save &amp; Apply Live</button>
+          <button class="btn btn-cyan btn-sm" onclick="testFbConnection()">Test Meta Graph</button>
+          <button class="btn btn-green btn-sm" onclick="checkAnalyzerHealth()">Check Ollama / AI</button>
+        </div>
+        <div id="set-diag-out" class="muted mt-16"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Real-World CSV Dataset Import</span></div>
+        <p class="muted mb-12">Import exported LinkedIn profile CSVs or Facebook comment CSVs directly into SQLite (no tokens or scraping required).</p>
+        <div class="sec-block">
+          <h4>Import LinkedIn Profiles CSV</h4>
+          <p class="muted mb-12">Columns: <code>name, headline, location, connections, followers, about, skills, profile_url</code></p>
+          <input type="file" id="csv-li-file" accept=".csv">
+          <button class="btn btn-primary btn-sm mt-16" onclick="uploadLiCsv()">Upload LinkedIn CSV</button>
+        </div>
+        <div class="sec-block">
+          <h4>Import &amp; Analyze Facebook Comments CSV</h4>
+          <p class="muted mb-12">Columns: <code>post_id, comment_id, author_name, message, created_time</code></p>
+          <input type="file" id="csv-fb-file" accept=".csv">
+          <button class="btn btn-primary btn-sm mt-16" onclick="uploadFbCsv()">Upload &amp; Analyze FB CSV</button>
+        </div>
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-title"><span>Quick Endpoints & Documentation</span></div>
+      <div class="flex">
+        <a class="btn btn-primary btn-sm" href="/docs" target="_blank">Open Swagger UI (/docs)</a>
+        <a class="btn btn-sm" href="/redoc" target="_blank">ReDoc (/redoc)</a>
+        <a class="btn btn-sm" href="/health" target="_blank">/health</a>
+        <a class="btn btn-sm" href="/ready" target="_blank">/ready</a>
+        <a class="btn btn-sm" href="/api/v1/overview" target="_blank">/api/v1/overview</a>
+      </div>
+      <p class="muted mt-16">All credentials (<code>LINKEDIN_EMAIL</code>, <code>LINKEDIN_PASSWORD</code>, <code>LINKEDIN_LI_AT</code>, <code>FB_PAGE_ID</code>, <code>FB_PAGE_ACCESS_TOKEN</code>, <code>OPENAI_API_KEY</code>) are loaded solely from <code>.env</code> and never hardcoded or returned by the API.</p>
+    </div>
+  </section>
+</main>
+
+<!-- Detail / 360 / Import Modal -->
+<div class="modal-backdrop" id="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div id="modal-title"></div>
+      <button class="btn btn-sm" onclick="closeModal()">✕ Close</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast-box" id="toast-box"></div>
+
+<script>
+const TITLES = {
+  overview: ["All-in-One Command Overview", "Quesitor — public discovery, image provenance, AI synthesis & defensive security"],
+  images: ["Image Lookup & Provenance", "Local hashes, EXIF/GPS landmarks, Wikimedia world matches & visual search hub"],
+  linkedin: ["LinkedIn Personas", "Extended profiles, career analytics, skills, activity & ranking"],
+  bucket: ["Task Bucket", "Authorized Playwright browser session & serialized background queue"],
+  facebook: ["Meta / Facebook Intelligence", "Meta Graph API v27.0 posts, comments, ratings, moderation & webhooks"],
+  analyzer: ["Comment Analyzer & Reports", "Multi-language EN/SI/TA/Singlish NLP, churn risk, SLA & presets"],
+  intel360: ["Cross-Platform 360", "Link Facebook commenters to LinkedIn profiles for unified dossiers"],
+  discovery: ["Universal Discovery", "59 providers across every industry — exact-phrase-first, audited & deduplicated"],
+  mobile: ["Defensive Audit Kit", "Authorized ADB, APK/IPA MASVS, passive Web/TLS posture & config hygiene"],
+  reports: ["Audit & Vulnerability Reports", "Persisted defensive assessments, grades, remediations & exports"],
+  osint: ["OSINT Workbench", "77 public-source research providers (all industries + SEC/legal + live social RSS), AI synthesis & media forensics"],
+  browser: ["Browser Privacy Auditor", "Consent-first, client-side, stateless browser API & fingerprint audit"],
+  settings: ["Settings & API Status", "Runtime health, optional connector keys & OpenAPI documentation"],
+};
+let currentView = "overview";
+let selectedPostId = null;
+let cachedPresets = [];
+let cachedProfiles = [];
+const replyDrafts = new Map();
+
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, s => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
+}
+function toast(msg, kind="ok") {
+  const box = document.getElementById("toast-box");
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+async function api(url, opts={}) {
+  const res = await fetch(url, { headers: { "Content-Type": "application/json", ...(opts.headers||{}) }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errMsg = data?.error?.message || data?.detail || `Request failed (${res.status})`;
+    throw new Error(errMsg);
+  }
+  return data;
+}
+function openModal(titleHtml, bodyHtml) {
+  document.getElementById("modal-title").innerHTML = titleHtml;
+  document.getElementById("modal-body").innerHTML = bodyHtml;
+  document.getElementById("modal-bg").classList.add("open");
+}
+function closeModal() { document.getElementById("modal-bg").classList.remove("open"); }
+
+// Navigation
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => switchView(btn.dataset.view));
+});
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+  document.getElementById("view-heading").textContent = TITLES[v][0];
+  document.getElementById("view-sub").textContent = TITLES[v][1];
+  refreshCurrent();
+}
+function refreshCurrent() {
+  if (currentView === "overview") return loadOverview();
+  if (currentView === "images") return loadImageIndex();
+  if (currentView === "linkedin") return loadLinkedIn();
+  if (currentView === "bucket") return loadBucket();
+  if (currentView === "facebook") return loadFacebook();
+  if (currentView === "analyzer") return loadAnalyzer();
+  if (currentView === "intel360") return loadIntel360();
+  if (currentView === "discovery") { loadDiscAudit(); return loadDiscProviders(); }
+  if (currentView === "mobile") return loadMobilePanel();
+  if (currentView === "reports") return loadMobReports();
+  if (currentView === "osint") { const f = document.getElementById("frame-osint"); if (f.src === "about:blank") f.src = "/osint/"; return; }
+  if (currentView === "browser") { const f = document.getElementById("frame-browser"); if (f.src === "about:blank") f.src = "/browser-demo/"; return; }
+  if (currentView === "settings") return loadSettings();
+}
+
+// Global Search
+document.getElementById("global-search").addEventListener("keydown", async (e) => {
+  if (e.key !== "Enter") return;
+  const q = e.target.value.trim();
+  if (!q) return;
+  try {
+    const d = await api(`/api/v1/intelligence/search?q=${encodeURIComponent(q)}`);
+    openModal(
+      `<h3>Global Search: "${esc(q)}"</h3>`,
+      `<div class="sec-block"><h4>LinkedIn Profiles (${d.linkedin_profiles.length})</h4>
+        ${d.linkedin_profiles.map(p => `<div class="flex between mb-12"><div><strong>${esc(p.name)}</strong><div class="muted">${esc(p.headline)}</div></div><button class="btn btn-sm" onclick="openPerson360(${p.id})">View 360</button></div>`).join("") || '<div class="muted">None</div>'}
+      </div>
+      <div class="sec-block"><h4>Facebook Posts (${d.facebook_posts.length})</h4>
+        ${d.facebook_posts.map(p => `<div class="comment-item"><strong>${esc(p.post_id)}</strong><div class="muted">${esc((p.message||"").slice(0,220))}</div></div>`).join("") || '<div class="muted">None</div>'}
+      </div>
+      <div class="sec-block"><h4>Facebook Comments (${d.facebook_comments.length})</h4>
+        ${d.facebook_comments.map(c => `<div class="comment-item"><strong>${esc(c.author_name||"Unknown")}</strong><div class="muted">${esc(c.message)}</div></div>`).join("") || '<div class="muted">None</div>'}
+      </div>`
+    );
+  } catch (err) { toast(err.message, "err"); }
+});
+
+// Helper Charts
+function renderBars(containerId, obj, color="") {
+  const el = document.getElementById(containerId);
+  const entries = Object.entries(obj || {}).filter(([,v]) => v > 0);
+  if (!entries.length) { el.innerHTML = '<div class="empty">No data yet</div>'; return; }
+  const max = Math.max(...entries.map(([,v]) => v), 1);
+  el.innerHTML = entries.map(([k, v]) => `
+    <div class="bar-row">
+      <div class="bar-meta"><span>${esc(k.replace(/_/g, " "))}</span><strong>${v}</strong></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v/max*100).toFixed(1)}%;${color?`background:${color}`:""}"></div></div>
+    </div>`).join("");
+}
+
+function renderDonut(containerId, sent) {
+  const pos = sent.positive || 0, neu = sent.neutral || 0, neg = sent.negative || 0;
+  const total = pos + neu + neg;
+  const el = document.getElementById(containerId);
+  if (!total) { el.innerHTML = '<div class="empty">No analyzed comments yet</div>'; return; }
+  const r = 46, c = 2 * Math.PI * r;
+  const segs = [
+    { label: "Positive", val: pos, col: "#10b981" },
+    { label: "Neutral", val: neu, col: "#f59e0b" },
+    { label: "Negative", val: neg, col: "#ef4444" },
+  ];
+  let offset = 0;
+  const circles = segs.map(s => {
+    const len = (s.val / total) * c;
+    const out = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${s.col}" stroke-width="14" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"/>`;
+    offset += len;
+    return out;
+  }).join("");
+  el.innerHTML = `
+    <svg width="120" height="120" viewBox="0 0 120 120">
+      ${circles}
+      <text x="60" y="57" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="700">${total}</text>
+      <text x="60" y="73" text-anchor="middle" fill="#94a3b8" font-size="10">classified</text>
+    </svg>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+      ${segs.map(s => `<div class="flex"><span class="dot" style="background:${s.col}"></span><span>${s.label}</span><strong>${s.val} (${Math.round(s.val/total*100)}%)</strong></div>`).join("")}
+    </div>`;
+}
+
+function heroSearchDiscovery() {
+  const q = document.getElementById("ov-uni-q").value.trim();
+  if (!q) return toast("Enter a name, handle, org, or domain.", "err");
+  switchView("discovery");
+  document.getElementById("disc-name").value = q;
+  runDiscovery();
+}
+function heroSearchOsint() {
+  const q = document.getElementById("ov-uni-q").value.trim();
+  switchView("osint");
+  if (q) toast(`Open OSINT Workbench and paste "${q}" to run AI Brief.`);
+}
+function heroUploadImage(file) {
+  if (!file) return;
+  switchView("images");
+  analyzeUploadedImage(file);
+}
+
+async function analyzeUploadedImage(file) {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("keyword_clue", document.getElementById("img-clue")?.value.trim() || "");
+  fd.append("allow_public_lookup", document.getElementById("img-pub")?.checked ? "true" : "false");
+  toast(`Analyzing ${file.name} locally...`);
+  try {
+    const res = await fetch("/api/v1/images/inspect", { method: "POST", body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.detail || "Image analysis failed");
+    document.getElementById("img-results").style.display = "block";
+    document.getElementById("img-res-title").textContent = d.filename;
+    document.getElementById("img-res-dims").textContent = `${d.format} · ${d.width}×${d.height} · ${Math.round(d.byte_size/1024)} KB`;
+    document.getElementById("img-preview").src = URL.createObjectURL(file);
+    document.getElementById("img-palette").innerHTML = (d.palette || []).map(hex =>
+      `<span class="flex" style="gap:4px;font-size:11px"><span class="swatch" style="background:${esc(hex)}"></span>${esc(hex)}</span>`
+    ).join("");
+    document.getElementById("img-hashes").innerHTML =
+      `<strong>SHA-256:</strong> ${esc(d.hashes.sha256)}<br><strong>MD5:</strong> ${esc(d.hashes.md5)}<br><strong>dHash:</strong> ${esc(d.hashes.dhash)} · <strong>aHash:</strong> ${esc(d.hashes.ahash)}` +
+      (d.ocr?.text ? `<br><strong>OCR:</strong> ${esc(d.ocr.text.slice(0,220))}` : "");
+    const gps = d.exif?.gps;
+    document.getElementById("img-exif").innerHTML = d.exif?.present
+      ? `Camera: <strong>${esc(d.exif.make||"")} ${esc(d.exif.model||"")}</strong><br>Timestamp: <strong>${esc(d.exif.timestamp_original||d.exif.timestamp||"-")}</strong><br>Software: <strong>${esc(d.exif.software||"-")}</strong><br>GPS: <strong>${gps ? `${gps.lat}, ${gps.lon}` : "None"}</strong>`
+      : "No EXIF metadata embedded in this image.";
+    document.getElementById("img-rev-links").innerHTML = (d.reverse_search_engines || []).map(lk =>
+      `<a class="btn btn-sm ${lk.mode==='gps'?'btn-green':(lk.mode==='keyword'?'btn-cyan':'btn-primary')}" href="${esc(lk.url)}" target="_blank" rel="noopener">${esc(lk.label)} ↗</a>`
+    ).join("");
+    document.getElementById("img-wm-count").textContent = (d.world_matches || []).length;
+    document.getElementById("img-world-list").innerHTML = (d.world_matches || []).map(m =>
+      `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><span class="pill pos">${esc(m.source)}</span> <a href="${esc(m.url)}" target="_blank" rel="noopener" style="color:#7dd3fc;font-weight:600;text-decoration:none">${esc(m.title)} ↗</a><div class="muted">${esc(m.subtitle||"")}</div></div>`
+    ).join("") || '<div class="muted">No GPS or keyword matches found yet — add a keyword clue above or click a global visual search engine.</div>';
+    document.getElementById("img-lm-count").textContent = (d.local_matches || []).length;
+    document.getElementById("img-local-list").innerHTML = (d.local_matches || []).map(m =>
+      `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><strong>${esc(m.filename)}</strong> <span class="pill cyan">${esc(m.match_type)} (dist=${m.hamming_distance})</span><div class="muted">${esc(m.indexed_at||"")}</div></div>`
+    ).join("") || '<div class="muted">First time seeing this image locally — perceptual hash saved to your local index.</div>';
+    loadImageIndex();
+    toast("Image analyzed locally!");
+  } catch (err) { toast(err.message, "err"); }
+}
+
+async function loadImageIndex() {
+  try {
+    const d = await api("/api/v1/images/index");
+    document.getElementById("b-img").textContent = d.count;
+    document.getElementById("img-idx-tbody").innerHTML = d.items.length ? d.items.map(it =>
+      `<tr><td><strong>${esc(it.filename)}</strong></td><td>${esc(it.size||"-")}</td><td><code>${esc(it.dhash)}</code></td><td class="muted">${esc((it.sha256||"").slice(0,18))}…</td><td class="muted">${esc((it.indexed_at||"").slice(0,19).replace("T"," "))}</td></tr>`
+    ).join("") : '<tr><td colspan="5" class="empty">No images indexed yet.</td></tr>';
+  } catch {}
+}
+async function clearImageIndex() {
+  await api("/api/v1/images/index", { method: "DELETE" });
+  loadImageIndex();
+  toast("Local image index cleared.");
+}
+
+(function wireImgDrop() {
+  const dz = document.getElementById("img-dropzone"), fi = document.getElementById("img-file-input");
+  if (!dz || !fi) return;
+  dz.onclick = () => fi.click();
+  fi.onchange = () => { if (fi.files[0]) analyzeUploadedImage(fi.files[0]); };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add("drag"); };
+  dz.ondragleave = () => dz.classList.remove("drag");
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) analyzeUploadedImage(e.dataTransfer.files[0]); };
+})();
+
+// 1. ALL-IN-ONE OVERVIEW
+async function loadOverview() {
+  try {
+    const [d, osintRuns, osintMedia, mobAssess, discProv, wbProv, imgIdx] = await Promise.all([
+      api("/api/v1/overview"),
+      fetch("/osint/api/research/runs").then(r => r.ok ? r.json() : { count: 0 }).catch(() => ({ count: 0 })),
+      fetch("/osint/api/sessions").then(r => r.ok ? r.json() : { count: 0 }).catch(() => ({ count: 0 })),
+      api("/api/v1/mobile/assessments").catch(() => ({ count: 0, items: [] })),
+      api("/api/v1/discovery/providers").catch(() => ({ total: 59, ready_keyless: 51 })),
+      fetch("/osint/api/research/providers").then(r => r.ok ? r.json() : { total: 77, ready_keyless: 71 }).catch(() => ({ total: 77, ready_keyless: 71 })),
+      api("/api/v1/images/index").catch(() => ({ count: 0 })),
+    ]);
+    const li = d.linkedin, fb = d.facebook, rep = fb.report, intel = d.intelligence;
+    document.getElementById("b-li").textContent = li.total_profiles;
+    document.getElementById("b-q").textContent = li.queue.pending + li.queue.in_progress;
+    document.getElementById("b-fb").textContent = fb.posts_count;
+    document.getElementById("b-prio").textContent = rep.priority.count;
+    document.getElementById("b-link").textContent = intel.confirmed_links;
+    document.getElementById("b-osint").textContent = wbProv.total || 77;
+    document.getElementById("b-disc").textContent = discProv.total || 59;
+    document.getElementById("b-img").textContent = imgIdx.count || 0;
+
+    document.getElementById("ov-health-strip").innerHTML = `
+      <span class="pill pos">Gateway OK</span>
+      <span class="pill cyan">${discProv.ready_keyless || 0} Keyless Discovery</span>
+      <span class="pill primary">${wbProv.ready_keyless || 0} Keyless OSINT</span>`;
+
+    document.getElementById("ov-kpis").innerHTML = `
+      <div class="card"><div class="kpi-label">Discovery Providers</div><div class="kpi-val" style="color:#7dd3fc">${discProv.total || 59}</div><div class="kpi-sub">${discProv.ready_keyless || 51} keyless ready</div></div>
+      <div class="card"><div class="kpi-label">OSINT Workbench</div><div class="kpi-val" style="color:#a5b4fc">${wbProv.total || 77}</div><div class="kpi-sub">${osintRuns.count || 0} runs · ${osintMedia.count || 0} media</div></div>
+      <div class="card"><div class="kpi-label">Images Indexed</div><div class="kpi-val" style="color:#6ee7b7">${imgIdx.count || 0}</div><div class="kpi-sub">Perceptual dHash index</div></div>
+      <div class="card"><div class="kpi-label">Personas &amp; Meta</div><div class="kpi-val">${li.total_profiles + fb.comments_count}</div><div class="kpi-sub">${li.total_profiles} profiles · ${fb.comments_count} comments</div></div>
+      <div class="card"><div class="kpi-label">Security Audits</div><div class="kpi-val" style="color:#fcd34d">${mobAssess.count || 0}</div><div class="kpi-sub">Web/TLS, APK, IPA, Config</div></div>
+      <div class="card"><div class="kpi-label">Priority Alerts</div><div class="kpi-val">${rep.priority.count}</div><div class="kpi-sub">${intel.confirmed_links} 360 links</div></div>`;
+
+    document.getElementById("ov-sent-avg").textContent = `Avg Score: ${rep.avg_sentiment_score}`;
+    document.getElementById("ov-preset-pill").textContent = rep.preset?.key || d.analyzer.default_preset;
+    renderDonut("ov-sentiment-chart", rep.sentiment);
+    renderBars("ov-issues-bars", rep.issues);
+    renderBars("ov-fields-bars", li.fields, "linear-gradient(90deg,#38bdf8,#10b981)");
+
+    document.getElementById("ov-top-li").innerHTML = li.top_profiles.length
+      ? li.top_profiles.map(p => `<div class="flex between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+          <div style="min-width:0"><strong class="truncate" style="display:block">${esc(p.name)}</strong><span class="muted truncate" style="display:block">${esc(p.headline)}</span></div>
+          <div class="flex" style="flex-shrink:0"><span class="pill ${p.tier_label.toLowerCase()}">${esc(p.tier_label)}</span><strong>${p.rank_score}</strong></div>
+        </div>`).join("")
+      : '<div class="empty">No personas yet — search via Universal Discovery or import CSV/JSON.</div>';
+
+    const audits = (mobAssess.items || []).slice(0, 5);
+    document.getElementById("ov-recent-audits").innerHTML = audits.length
+      ? audits.map(a => `<div class="flex between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+          <div style="min-width:0"><strong class="truncate" style="display:block">${esc(a.target_name)}</strong><span class="muted">${esc(a.platform.toUpperCase())} · Risk ${a.risk_score}/100</span></div>
+          <a class="btn btn-sm" href="/api/v1/mobile/assessments/${esc(a.id)}/report.html" target="_blank">Report</a>
+        </div>`).join("")
+      : '<div class="empty">No audits yet — run a Web/TLS, APK, IPA, or Config scan in Defensive Audit Kit.</div>';
+
+    const sla = rep.sla || {};
+    document.getElementById("ov-sla-box").innerHTML = `
+      <div class="bar-row"><div class="bar-meta"><span>Response Rate</span><strong>${sla.response_rate_pct ?? 0}%</strong></div><div class="bar-track"><div class="bar-fill" style="width:${sla.response_rate_pct??0}%;background:#10b981"></div></div></div>
+      <div class="muted" style="line-height:1.9">
+        Avg Reply Time: <strong>${sla.avg_reply_minutes != null ? sla.avg_reply_minutes + " min" : "N/A"}</strong> · Unanswered Priority: <strong>${sla.unanswered_priority_count ?? 0}</strong><br>
+        Queue: <strong>${li.queue.pending}</strong> pending · <strong>${li.queue.completed}</strong> done · <strong>${li.queue.failed}</strong> failed
+      </div>`;
+  } catch (err) { toast(err.message, "err"); }
+}
+
+// 2. LINKEDIN
+async function loadLinkedIn() {
+  try {
+    const q = document.getElementById("li-search").value.trim();
+    const field = document.getElementById("li-field").value;
+    const sl = document.getElementById("li-sl-only").checked;
+    const d = await api(`/api/v1/linkedin/profiles?q=${encodeURIComponent(q)}&field_category=${encodeURIComponent(field)}&sri_lanka_only=${sl}`);
+    cachedProfiles = d.items;
+    document.getElementById("b-li").textContent = d.count;
+
+    const sel = document.getElementById("li-field");
+    if (sel.options.length <= 1) {
+      const fields = [...new Set(d.items.map(x => x.field_category).filter(Boolean))].sort();
+      fields.forEach(f => { const o = document.createElement("option"); o.value = f; o.textContent = f; sel.appendChild(o); });
+    }
+
+    const grid = document.getElementById("li-grid");
+    if (!d.items.length) { grid.innerHTML = '<div class="card empty">No LinkedIn profiles stored yet. Import real CSV/JSON data or run the scraper via Task Bucket.</div>'; return; }
+    grid.innerHTML = d.items.map(item => {
+      const initials = (item.name || "?").split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase();
+      return `<div class="profile-card">
+        <div class="flex" style="align-items:flex-start;flex-wrap:nowrap">
+          <div class="avatar">${esc(initials)}</div>
+          <div style="min-width:0;flex:1">
+            <div class="flex between" style="flex-wrap:nowrap">
+              <strong class="truncate">${esc(item.name || "Unknown")}</strong>
+              <span class="pill ${item.tier_label.toLowerCase()}">${esc(item.tier_label)} · ${item.rank_score}</span>
+            </div>
+            <div class="muted truncate">${esc(item.headline)}</div>
+            <div class="muted">${esc(item.location)}</div>
+          </div>
+        </div>
+        <div class="flex">
+          <span class="pill primary">${esc(item.field_category)}</span>
+          <span class="pill">${esc(item.career_level)}</span>
+          ${item.total_experience_years ? `<span class="pill">${item.total_experience_years} yrs exp</span>` : ""}
+          ${item.is_verified ? `<span class="pill cyan">✓ Verified</span>` : ""}
+          ${item.open_to_work ? `<span class="pill pos">Open to Work</span>` : ""}
+          ${item.is_hiring ? `<span class="pill neu">Hiring</span>` : ""}
+        </div>
+        <div class="muted">Completeness: <strong>${item.completeness_score}%</strong> · Conn: ${item.connections_count} · Followers: ${item.followers_count}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${item.completeness_score}%"></div></div>
+        <div class="flex between">
+          <div class="flex">
+            <button class="btn btn-primary btn-sm" onclick="openPerson360(${item.id})">View 360 Dossier</button>
+            <a class="btn btn-sm" href="/api/v1/linkedin/profiles/${item.id}/export/pdf">PDF</a>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="deleteProfile(${item.id})">Delete</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (err) { toast(err.message, "err"); }
+}
+
+async function deleteProfile(id) {
+  if (!confirm("Delete this LinkedIn profile?")) return;
+  try { await api(`/api/v1/linkedin/profiles/${id}`, { method: "DELETE" }); toast("Profile deleted"); loadLinkedIn(); }
+  catch (err) { toast(err.message, "err"); }
+}
+
+function openImportModal() {
+  openModal("<h3>Import LinkedIn Profiles (JSON)</h3>", `
+    <label>Paste a JSON object or array of LinkedIn profile dicts</label>
+    <textarea id="imp-json" style="min-height:220px" placeholder='[{"name":"Jane Doe","headline":"Engineer","location":"Colombo, Sri Lanka","experience":[],"skills":[]}]'></textarea>
+    <button class="btn btn-primary btn-sm mt-16" onclick="submitImportJson()">Import Profiles</button>`);
+}
+async function submitImportJson() {
+  try {
+    const parsed = JSON.parse(document.getElementById("imp-json").value);
+    const profiles = Array.isArray(parsed) ? parsed : [parsed];
+    const r = await api("/api/v1/linkedin/profiles/import", { method: "POST", body: JSON.stringify({ profiles }) });
+    toast(`Imported ${r.imported} profile(s)`); closeModal(); loadLinkedIn();
+  } catch (err) { toast(err.message, "err"); }
+}
+
+// 3. SCRAPER & BUCKET
+async function loadBucket() {
+  try {
+    const d = await api("/api/v1/linkedin/bucket/status");
+    document.getElementById("sc-status-pill").textContent = d.scraper_authenticated ? "Authenticated" : (d.scraper_initialized ? "Browser Open" : "Not Initialized");
+    document.getElementById("sc-status-pill").className = "pill " + (d.scraper_authenticated ? "pos" : (d.scraper_initialized ? "neu" : ""));
+    document.getElementById("wk-pill").textContent = d.worker_paused ? "Worker Paused" : (d.worker_running ? "Worker Running" : "Worker Idle");
+    document.getElementById("bk-rest").value = d.rest_seconds;
+    const s = d.summary;
+    document.getElementById("bk-summary").textContent = `${s.pending} pending · ${s.in_progress} running · ${s.completed} completed · ${s.failed} failed`;
+    document.getElementById("b-q").textContent = s.pending + s.in_progress;
+
+    document.getElementById("bk-tbody").innerHTML = d.tasks.length
+      ? d.tasks.map(t => `<tr>
+          <td>${esc(t.query)}</td>
+          <td><span class="pill">${esc(t.type)}</span></td>
+          <td><span class="pill ${esc(t.status)}">${esc(t.status)}</span></td>
+          <td>${t.profiles_found}</td>
+          <td class="muted">${esc(t.result_name || t.error || "")}</td>
+          <td>${t.status !== "in_progress" ? `<button class="btn btn-danger btn-sm" onclick="removeTask('${esc(t.id)}')">Remove</button>` : ""}</td>
+        </tr>`).join("")
+      : '<tr><td colspan="6" class="empty">Queue is empty</td></tr>';
+  } catch (err) { toast(err.message, "err"); }
+}
+async function initScraper() {
+  try {
+    const r = await api("/api/v1/linkedin/scraper/init", { method: "POST", body: JSON.stringify({ headless: document.getElementById("sc-headless").value === "true", session_name: document.getElementById("sc-session").value }) });
+    toast(r.authenticated ? "Browser ready & authenticated!" : "Browser initialized"); loadBucket();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function closeScraper() { try { await api("/api/v1/linkedin/scraper/close", { method: "POST" }); toast("Browser closed"); loadBucket(); } catch (err) { toast(err.message, "err"); } }
+async function loginScraper() {
+  try {
+    const r = await api("/api/v1/linkedin/scraper/login", { method: "POST", body: JSON.stringify({ email: document.getElementById("sc-email").value, password: document.getElementById("sc-pass").value }) });
+    toast(r.message, r.success ? "ok" : "err"); loadBucket();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function loginCookie() {
+  try {
+    const r = await api("/api/v1/linkedin/scraper/login-cookie", { method: "POST", body: JSON.stringify({ li_at: document.getElementById("sc-cookie").value }) });
+    toast(r.success ? "Authenticated via cookie" : "Cookie login failed", r.success ? "ok" : "err"); loadBucket();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function submitPin() {
+  try {
+    const r = await api("/api/v1/linkedin/scraper/submit-pin", { method: "POST", body: JSON.stringify({ pin_code: document.getElementById("sc-pin").value }) });
+    toast(r.success ? "Verification succeeded" : "PIN failed", r.success ? "ok" : "err"); loadBucket();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function addBucketTasks() {
+  const queries = document.getElementById("bk-input").value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (!queries.length) return toast("Enter at least one name or URL", "err");
+  try { await api("/api/v1/linkedin/bucket/add", { method: "POST", body: JSON.stringify({ queries }) }); document.getElementById("bk-input").value = ""; toast(`Added ${queries.length} task(s)`); loadBucket(); }
+  catch (err) { toast(err.message, "err"); }
+}
+async function pauseWorker() { await api("/api/v1/linkedin/bucket/pause", { method: "POST" }); toast("Worker paused"); loadBucket(); }
+async function resumeWorker() { await api("/api/v1/linkedin/bucket/resume", { method: "POST" }); toast("Worker resumed"); loadBucket(); }
+async function clearFinishedTasks() { const r = await api("/api/v1/linkedin/bucket/clear", { method: "POST" }); toast(`Cleared ${r.cleared} task(s)`); loadBucket(); }
+async function removeTask(id) { await api(`/api/v1/linkedin/bucket/${id}`, { method: "DELETE" }); loadBucket(); }
+async function saveRestConfig() { await api("/api/v1/linkedin/bucket/config", { method: "POST", body: JSON.stringify({ rest_seconds: Number(document.getElementById("bk-rest").value) }) }); toast("Rest interval saved"); }
+
+// 4. FACEBOOK
+async function loadFacebook() {
+  await Promise.all([loadFacebookPage(), loadFacebookPosts(), loadFacebookComments(), loadWebhooks()]);
+}
+async function loadFacebookPage() {
+  const d = await api("/api/v1/facebook/page").catch(() => ({ page: null }));
+  if (d.page) {
+    document.getElementById("fb-page-name").textContent = d.page.name;
+    document.getElementById("fb-page-meta").textContent = `${d.page.category || "Page"} · Followers: ${d.page.followers_count ?? "N/A"} · Fans: ${d.page.fan_count ?? "N/A"} · Rating: ${d.page.overall_star_rating ?? "N/A"}`;
+  }
+}
+async function syncFacebook() {
+  try {
+    const r = await api("/api/v1/facebook/sync", { method: "POST", body: JSON.stringify({ max_posts: Number(document.getElementById("fb-max-posts").value) }) });
+    toast(`Synced ${r.posts_synced} posts from ${r.page_name}`); loadFacebook();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function loadFacebookPosts() {
+  const q = document.getElementById("fb-post-q").value.trim();
+  const d = await api(`/api/v1/facebook/posts?q=${encodeURIComponent(q)}`);
+  document.getElementById("b-fb").textContent = d.count;
+  const el = document.getElementById("fb-posts-list");
+  if (!d.items.length) { el.innerHTML = '<div class="empty">No posts synced yet.</div>'; return; }
+  el.innerHTML = d.items.map(p => `
+    <div class="comment-item" style="cursor:pointer;${selectedPostId===p.post_id?'border-color:var(--primary)':''}" onclick="selectPost('${esc(p.post_id)}')">
+      <div class="flex between mb-12"><strong style="font-size:12px">${esc(p.post_id)}</strong><span class="pill cyan">Eng: ${p.engagement_rate}%</span></div>
+      <div style="font-size:13px;margin-bottom:8px">${esc((p.message || p.story || "(No text)").slice(0,220))}</div>
+      <div class="flex muted">
+        <span>👍 ${p.reactions.like}</span><span>❤️ ${p.reactions.love}</span><span>😡 ${p.reactions.angry}</span><span>😢 ${p.reactions.sad}</span>
+        <span>· 💬 ${p.comment_count}</span><span>· ↗ ${p.share_count}</span>
+      </div>
+      <div class="flex mt-16">
+        <button class="btn btn-sm" onclick="event.stopPropagation();syncPostComments('${esc(p.post_id)}')">Sync & Analyze Comments</button>
+        <a class="btn btn-sm" onclick="event.stopPropagation()" href="/api/v1/facebook/reports/posts/${encodeURIComponent(p.post_id)}/pdf">Report PDF</a>
+      </div>
+    </div>`).join("");
+}
+function selectPost(pid) {
+  selectedPostId = (selectedPostId === pid) ? null : pid;
+  document.getElementById("fb-comm-heading").textContent = selectedPostId ? `Comments for ${selectedPostId}` : "Comments Stream (All Posts)";
+  loadFacebookPosts();
+  loadFacebookComments();
+}
+async function syncPostComments(pid) {
+  try { const r = await api(`/api/v1/facebook/posts/${encodeURIComponent(pid)}/sync-comments`, { method: "POST", body: JSON.stringify({}) }); toast(`Synced ${r.comments_synced} comments (${r.comments_analyzed} analyzed)`); loadFacebookComments(); }
+  catch (err) { toast(err.message, "err"); }
+}
+async function loadFacebookComments() {
+  const params = new URLSearchParams();
+  const s = document.getElementById("fb-f-sent").value; if (s) params.set("sentiment", s);
+  const u = document.getElementById("fb-f-urg").value; if (u) params.set("urgency", u);
+  const l = document.getElementById("fb-f-lang").value; if (l) params.set("language", l);
+  if (document.getElementById("fb-f-prio").checked) params.set("priority_only", "true");
+  const url = selectedPostId ? `/api/v1/facebook/posts/${encodeURIComponent(selectedPostId)}/comments?${params}` : `/api/v1/facebook/comments?${params}`;
+  const d = await api(url);
+  const el = document.getElementById("fb-comments-list");
+  if (!d.items.length) { el.innerHTML = '<div class="empty">No matching comments found.</div>'; return; }
+  el.innerHTML = d.items.map(c => {
+    const a = c.analysis || {};
+    replyDrafts.set(c.comment_id, a.suggested_reply || "");
+    const sentCls = a.sentiment === "positive" ? "pos" : (a.sentiment === "negative" ? "neg" : "neu");
+    return `<div class="comment-item ${a.is_priority?'priority':''} ${c.is_page_reply?'page-reply':''}">
+      <div class="flex between mb-12">
+        <strong>${esc(c.author_name || "Unknown")} ${c.is_page_reply?'<span class="pill cyan">Page Reply</span>':''}</strong>
+        <div class="flex">
+          ${a.is_spam ? '<span class="pill neg">SPAM</span>' : ''}
+          ${a.is_priority ? '<span class="pill urgent">PRIORITY</span>' : ''}
+          ${a.sentiment ? `<span class="pill ${sentCls}">${esc(a.sentiment)} (${a.sentiment_score})</span>` : ''}
+          ${a.issue_category ? `<span class="pill primary">${esc(a.issue_category)}</span>` : ''}
+          ${a.language ? `<span class="pill">${esc(a.language)}</span>` : ''}
+          ${a.churn_risk >= 0.4 ? `<span class="pill neg">Churn ${Math.round(a.churn_risk*100)}%</span>` : ''}
+        </div>
+      </div>
+      <div style="font-size:13px;margin-bottom:6px">${c.message ? esc(c.message) : '<em class="muted">(No text / sticker)</em>'}</div>
+      ${a.suggested_reply ? `<div class="muted" style="font-size:11.5px;border-left:2px solid var(--primary);padding-left:8px;margin-top:6px"><strong>Suggested Reply:</strong> ${esc(a.suggested_reply)}</div>` : ''}
+      <div class="flex between mt-16 muted">
+        <span>${esc((c.created_time||"").slice(0,16).replace("T"," "))} · 👍 ${c.like_count}</span>
+        ${!c.is_page_reply ? `<div class="flex"><button class="btn btn-sm" onclick="replyPrompt('${esc(c.comment_id)}')">Reply</button><button class="btn btn-danger btn-sm" onclick="delComment('${esc(c.comment_id)}')">Delete</button></div>` : ''}
+      </div>
+    </div>`;
+  }).join("");
+}
+async function replyPrompt(cid) {
+  const draft = replyDrafts.get(cid) || "Thank you for reaching out!";
+  const msg = prompt("Reply message (sent via Meta Graph API):", draft);
+  if (!msg) return;
+  try { await api(`/api/v1/facebook/comments/${encodeURIComponent(cid)}/replies`, { method: "POST", body: JSON.stringify({ message: msg }) }); toast("Reply posted!"); }
+  catch (err) { toast(err.message, "err"); }
+}
+async function delComment(cid) {
+  if (!confirm("Delete this comment via Meta Graph API?")) return;
+  try { await api(`/api/v1/facebook/comments/${encodeURIComponent(cid)}`, { method: "DELETE" }); toast("Comment deleted"); loadFacebookComments(); }
+  catch (err) { toast(err.message, "err"); }
+}
+async function loadWebhooks() {
+  const d = await api("/api/v1/facebook/webhooks/events");
+  document.getElementById("fb-webhooks-tbody").innerHTML = d.items.length
+    ? d.items.map(w => `<tr><td>${w.id}</td><td>${esc(w.event_type)}</td><td><span class="pill ${w.signature_valid?'pos':'neu'}">${w.signature_valid?'Valid':'Unverified'}</span></td><td>${esc((w.received_at||"").slice(0,19).replace("T"," "))}</td><td class="muted">${esc(JSON.stringify(w.payload).slice(0,120))}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="empty">No webhook events received yet</td></tr>';
+}
+
+// 5. ANALYZER & REPORTS
+async function loadAnalyzer() {
+  try {
+    const [pr, rep, repeat] = await Promise.all([
+      api("/api/v1/analyzer/presets"),
+      api("/api/v1/facebook/reports/overview"),
+      api("/api/v1/facebook/commenters/repeat?min_comments=1&limit=25"),
+    ]);
+    cachedPresets = pr.items;
+    document.getElementById("an-preset").innerHTML = pr.items.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("");
+    document.getElementById("an-presets-list").innerHTML = pr.items.map(p => `
+      <div class="flex between" style="padding:7px 0;border-bottom:1px solid var(--border)">
+        <div><strong>${esc(p.name)}</strong> <span class="pill">${esc(p.key)}</span><div class="muted">${Object.keys(p.categories).join(", ")}</div></div>
+        ${!p.is_builtin ? `<button class="btn btn-danger btn-sm" onclick="deletePreset('${esc(p.key)}')">Delete</button>` : '<span class="pill cyan">Built-in</span>'}
+      </div>`).join("");
+
+    const r = rep.data;
+    document.getElementById("b-prio").textContent = r.priority.count;
+    document.getElementById("an-peak-pill").textContent = `Peak Hour (UTC): ${r.peak_hour_utc ?? "-"}`;
+    renderBars("an-lang-bars", r.languages, "linear-gradient(90deg,#06b6d4,#6366f1)");
+    renderBars("an-intent-bars", r.intents);
+    renderBars("an-urg-bars", r.urgency, "linear-gradient(90deg,#f59e0b,#ef4444)");
+
+    document.getElementById("an-keywords").innerHTML = (r.top_keywords || []).map(k => `<span class="pill primary">${esc(k.keyword)} (${k.count})</span>`).join("") || '<span class="muted">No keywords yet</span>';
+
+    const trends = r.daily_trends || [];
+    const maxT = Math.max(...trends.map(t => t.total), 1);
+    document.getElementById("an-trend-chart").innerHTML = trends.length
+      ? trends.map(t => {
+          const h = Math.max(8, (t.total / maxT) * 95);
+          const pH = (t.positive / Math.max(t.total,1)) * h;
+          const nH = (t.neutral / Math.max(t.total,1)) * h;
+          const gH = (t.negative / Math.max(t.total,1)) * h;
+          return `<div class="trend-col" title="${t.date}: ${t.total} total (${t.positive}+/${t.neutral}=/${t.negative}-)">
+            <div class="trend-stack" style="height:${h}px">
+              <div style="height:${pH}px;background:#10b981"></div>
+              <div style="height:${nH}px;background:#f59e0b"></div>
+              <div style="height:${gH}px;background:#ef4444"></div>
+            </div>
+            <span class="trend-lbl">${t.date.slice(5)}</span>
+          </div>`;
+        }).join("")
+      : '<div class="empty" style="width:100%">No trend data yet</div>';
+
+    document.getElementById("an-repeat-tbody").innerHTML = repeat.items.length
+      ? repeat.items.map(u => `<tr>
+          <td><strong>${esc(u.author_name)}</strong></td>
+          <td>${u.comment_count}</td>
+          <td>${u.distinct_posts}</td>
+          <td>${u.avg_sentiment_score}</td>
+          <td><span class="pill ${u.max_churn_risk>=0.6?'neg':(u.max_churn_risk>=0.3?'neu':'pos')}">${Math.round(u.max_churn_risk*100)}%</span></td>
+          <td class="muted">${esc(Object.keys(u.top_issues).join(", ") || "-")}</td>
+        </tr>`).join("")
+      : '<tr><td colspan="6" class="empty">No commenters analyzed yet</td></tr>';
+  } catch (err) { toast(err.message, "err"); }
+}
+
+async function runLiveAnalyze() {
+  const text = document.getElementById("an-text").value.trim();
+  if (!text) return toast("Enter a comment to analyze", "err");
+  try {
+    const r = await api("/api/v1/analyzer/analyze", {
+      method: "POST",
+      body: JSON.stringify({ text, preset_key: document.getElementById("an-preset").value, backend: document.getElementById("an-backend").value }),
+    });
+    const x = r.result;
+    const sentCls = x.sentiment === "positive" ? "pos" : (x.sentiment === "negative" ? "neg" : "neu");
+    document.getElementById("an-live-result").innerHTML = `
+      <div class="comment-item ${x.is_priority?'priority':''}">
+        <div class="flex mb-12">
+          <span class="pill ${sentCls}">${esc(x.sentiment)} (${x.sentiment_score})</span>
+          <span class="pill primary">${esc(x.issue_category)}</span>
+          <span class="pill">${esc(x.intent)}</span>
+          <span class="pill">${esc(x.language)}</span>
+          <span class="pill ${x.urgency==='urgent'?'urgent':''}">${esc(x.urgency)}</span>
+          <span class="pill ${x.churn_risk>=0.6?'neg':''}">Churn: ${Math.round(x.churn_risk*100)}%</span>
+          ${x.is_spam?'<span class="pill neg">SPAM</span>':''}
+          ${x.is_priority?'<span class="pill urgent">PRIORITY</span>':''}
+          <span class="pill cyan">${esc(x.backend_used)}</span>
+        </div>
+        ${x.keywords?.length ? `<div class="muted mb-12">Keywords: ${esc(x.keywords.join(", "))}</div>` : ''}
+        ${x.suggested_reply ? `<div class="muted"><strong>Suggested Reply:</strong> ${esc(x.suggested_reply)}</div>` : ''}
+      </div>`;
+  } catch (err) { toast(err.message, "err"); }
+}
+
+async function reanalyzeAll() {
+  try {
+    const r = await api(`/api/v1/facebook/reanalyze?preset_key=${encodeURIComponent(document.getElementById("an-preset").value)}&backend=${encodeURIComponent(document.getElementById("an-backend").value)}`, { method: "POST" });
+    toast(`Re-analyzed ${r.analyzed_count} comments`); loadAnalyzer();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function saveCustomPreset() {
+  try {
+    const key = document.getElementById("pr-key").value.trim();
+    const name = document.getElementById("pr-name").value.trim();
+    const catsArr = document.getElementById("pr-cats").value.split(",").map(s => s.trim()).filter(Boolean);
+    const categories = {};
+    catsArr.forEach(c => { categories[c] = `Comments related to ${c}.`; });
+    const keywords = JSON.parse(document.getElementById("pr-kws").value || "{}");
+    await api("/api/v1/analyzer/presets", { method: "POST", body: JSON.stringify({ key, name, description: "Custom preset", categories, keywords }) });
+    toast(`Preset '${key}' saved`); loadAnalyzer();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function deletePreset(key) {
+  await api(`/api/v1/analyzer/presets/${encodeURIComponent(key)}`, { method: "DELETE" }); toast("Preset deleted"); loadAnalyzer();
+}
+
+// 6. CROSS-PLATFORM 360
+async function loadIntel360() {
+  try {
+    const [sugg, links, profs] = await Promise.all([
+      api("/api/v1/intelligence/suggestions"),
+      api("/api/v1/intelligence/links"),
+      api("/api/v1/linkedin/profiles?limit=200"),
+    ]);
+    document.getElementById("b-link").textContent = links.items.filter(l => l.status === "confirmed").length;
+    document.getElementById("ml-li").innerHTML = profs.items.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+
+    document.getElementById("i360-sugg-tbody").innerHTML = sugg.items.length
+      ? sugg.items.map(s => `<tr>
+          <td><strong>${esc(s.linkedin_name)}</strong><div class="muted">${esc(s.linkedin_headline)}</div></td>
+          <td><strong>${esc(s.fb_author_name)}</strong><div class="muted">${esc(s.fb_author_key)}</div></td>
+          <td><span class="pill cyan">${esc(s.match_method)}</span></td>
+          <td><strong>${Math.round(s.confidence*100)}%</strong></td>
+          <td>${s.fb_comment_count} comments · Churn ${Math.round(s.fb_max_churn_risk*100)}%</td>
+          <td class="flex">
+            <button class="btn btn-green btn-sm" onclick="confirmLink(${s.linkedin_profile_id}, '${esc(s.fb_author_key)}', '${esc(s.fb_author_name)}', '${esc(s.match_method)}', ${s.confidence})">Confirm</button>
+          </td>
+        </tr>`).join("")
+      : '<tr><td colspan="6" class="empty">No unlinked match suggestions right now</td></tr>';
+
+    document.getElementById("i360-links-tbody").innerHTML = links.items.length
+      ? links.items.map(l => `<tr>
+          <td><strong>${esc(l.linkedin_name)}</strong><div class="muted">${esc(l.linkedin_headline)}</div></td>
+          <td>${esc(l.fb_author_name || l.fb_author_key)}</td>
+          <td><span class="pill primary">${esc(l.match_method)}</span></td>
+          <td class="flex">
+            <button class="btn btn-primary btn-sm" onclick="openPerson360(${l.linkedin_profile_id})">Open 360</button>
+            <button class="btn btn-danger btn-sm" onclick="unlinkIdentity(${l.id})">Unlink</button>
+          </td>
+        </tr>`).join("")
+      : '<tr><td colspan="4" class="empty">No confirmed links yet</td></tr>';
+  } catch (err) { toast(err.message, "err"); }
+}
+async function confirmLink(liId, fbKey, fbName, method, conf) {
+  await api("/api/v1/intelligence/links", { method: "POST", body: JSON.stringify({ linkedin_profile_id: liId, fb_author_key: fbKey, fb_author_name: fbName, match_method: method, confidence: conf, status: "confirmed" }) });
+  toast("Identity linked!"); loadIntel360();
+}
+async function createManualLink() {
+  try {
+    await api("/api/v1/intelligence/links", {
+      method: "POST",
+      body: JSON.stringify({
+        linkedin_profile_id: Number(document.getElementById("ml-li").value),
+        fb_author_key: document.getElementById("ml-fb-key").value.trim(),
+        fb_author_name: document.getElementById("ml-fb-name").value.trim(),
+        notes: document.getElementById("ml-notes").value.trim(),
+        match_method: "manual",
+      }),
+    });
+    toast("Manual link created!"); loadIntel360();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function unlinkIdentity(id) {
+  await api(`/api/v1/intelligence/links/${id}`, { method: "DELETE" }); toast("Link removed"); loadIntel360();
+}
+
+async function openPerson360(liId) {
+  try {
+    const d = await api(`/api/v1/intelligence/person360/${liId}`);
+    const li = d.linkedin_profile, p = li.profile || {}, an = li.analytics || {}, fb = d.facebook_engagement;
+    const extList = (label, arr) => arr?.length ? `<div class="sec-block"><h4>${label} (${arr.length})</h4>${arr.map(it => `<div class="muted" style="margin-bottom:5px">• ${esc(typeof it==='string'?it:Object.entries(it).filter(([k,v])=>v&&k!=='url').map(([,v])=>v).join(' — '))}</div>`).join("")}</div>` : "";
+    openModal(
+      `<div><h3>${esc(li.name)} <span class="pill ${d.risk_badge.includes('Churn')?'neg':'cyan'}">${esc(d.risk_badge)}</span></h3><p class="muted">${esc(li.headline)}</p><p class="muted">${esc(li.location)} · ${esc(li.career_level)} · ${li.total_experience_years} yrs exp · Score ${li.rank_score} (${esc(li.tier_label)})</p></div>`,
+      `<div class="flex mb-12">
+        <a class="btn btn-primary btn-sm" href="/api/v1/intelligence/person360/${liId}/pdf">Download Person 360 PDF</a>
+        <a class="btn btn-sm" href="/api/v1/linkedin/profiles/${liId}/export/pdf">LinkedIn PDF</a>
+        ${li.profile_url ? `<a class="btn btn-sm" href="${esc(li.profile_url)}" target="_blank">Open LinkedIn ↗</a>` : ""}
+      </div>
+      <div class="sec-block"><h4>Linked Facebook Engagement (${fb.comment_count} comments)</h4>
+        <div class="flex mb-12">
+          <span class="pill">Avg Sentiment: ${fb.avg_sentiment_score}</span>
+          <span class="pill ${fb.max_churn_risk>=0.6?'neg':'pos'}">Max Churn: ${Math.round(fb.max_churn_risk*100)}%</span>
+          <span class="pill urgent">Priority: ${fb.priority_count}</span>
+        </div>
+        ${fb.recent_comments.map(c => `<div class="comment-item ${c.is_priority?'priority':''}"><div class="flex mb-12"><span class="pill ${c.sentiment==='negative'?'neg':(c.sentiment==='positive'?'pos':'neu')}">${esc(c.sentiment)}</span><span class="pill primary">${esc(c.issue_category)}</span><span class="muted">${esc((c.created_time||"").slice(0,16).replace("T"," "))}</span></div><div>${esc(c.message)}</div></div>`).join("") || '<div class="muted">No linked Facebook comments yet.</div>'}
+      </div>
+      ${p.about ? `<div class="sec-block"><h4>About</h4><p class="muted">${esc(p.about)}</p></div>` : ""}
+      ${extList("Experience", p.experience)}
+      ${extList("Education", p.qualifications)}
+      ${p.skills?.length ? `<div class="sec-block"><h4>Skills (${p.skills.length})</h4><div class="flex">${p.skills.map(s=>`<span class="pill primary">${esc(s.skill||s)}</span>`).join("")}</div></div>` : ""}
+      ${extList("Certifications", p.certifications)}
+      ${extList("Featured", p.featured)}
+      ${extList("Projects", p.projects)}
+      ${extList("Publications", p.publications)}
+      ${extList("Honors & Awards", p.honors)}
+      ${extList("Volunteer", p.volunteer)}
+      ${extList("Courses", p.courses)}
+      ${extList("Organizations", p.organizations)}
+      ${extList("Languages", p.languages)}
+      ${extList("Recent Activity Posts", p.activity_posts)}
+      ${an.detected_social_handles && Object.keys(an.detected_social_handles).length ? `<div class="sec-block"><h4>Detected Social Handles</h4><pre class="code-pre">${esc(JSON.stringify(an.detected_social_handles, null, 2))}</pre></div>` : ""}`
+    );
+  } catch (err) { toast(err.message, "err"); }
+}
+
+// 6b. AUTHORIZED DISCOVERY
+let worldLinksCache = [];
+let worldActiveCat = "All";
+
+async function loadWorldSearchLinks() {
+  const q = document.getElementById("disc-name").value.trim() || document.getElementById("disc-user").value.trim() || document.getElementById("disc-url").value.trim();
+  if (!q) return toast("Enter a name, username, domain, or URL first.", "err");
+  const card = document.getElementById("disc-world-card");
+  card.style.display = "block";
+  document.getElementById("disc-world-title").textContent = `World Search & Social Links — "${q}"`;
+  try {
+    const res = await fetch("/osint/api/research/dorks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q }),
+    });
+    if (!res.ok) throw new Error("Unified OSINT link hub unavailable (ensure gateway is running on port 8000).");
+    const d = await res.json();
+    worldLinksCache = d.links || [];
+    const cats = ["All", ...new Set(worldLinksCache.map(l => l.category))];
+    if (!cats.includes(worldActiveCat)) worldActiveCat = "All";
+    document.getElementById("dw-cats").innerHTML = cats.map(c => {
+      const cnt = c === "All" ? worldLinksCache.length : worldLinksCache.filter(l => l.category === c).length;
+      return `<button class="btn btn-sm ${worldActiveCat===c?'btn-primary':''}" onclick="setWorldCat('${esc(c)}')">${esc(c)} (${cnt})</button>`;
+    }).join("");
+    filterWorldLinks();
+  } catch (err) {
+    document.getElementById("dw-grid").innerHTML = `<div class="muted">${esc(err.message)}</div>`;
+    toast(err.message, "err");
+  }
+}
+
+function setWorldCat(cat) {
+  worldActiveCat = cat;
+  document.querySelectorAll("#dw-cats button").forEach(b => b.classList.toggle("btn-primary", b.textContent.startsWith(cat + " (")));
+  filterWorldLinks();
+}
+
+function copyWorldIdx(idx) {
+  const q = (worldLinksCache[idx] || {}).query || "";
+  if (q) navigator.clipboard?.writeText(q).then(() => toast(`Copied: ${q}`)).catch(() => toast(q));
+}
+
+function filterWorldLinks() {
+  const term = (document.getElementById("dw-filter")?.value || "").trim().toLowerCase();
+  const shown = worldLinksCache.map((l, idx) => ({ l, idx })).filter(({ l }) =>
+    (worldActiveCat === "All" || l.category === worldActiveCat) &&
+    (!term || `${l.category} ${l.label} ${l.query}`.toLowerCase().includes(term))
+  );
+  document.getElementById("disc-world-count").textContent = `${shown.length} / ${worldLinksCache.length} links`;
+  document.getElementById("dw-grid").innerHTML = shown.map(({ l: lk, idx }) => `
+    <div style="padding:10px;border:1px solid var(--border);border-radius:9px;background:#0f172a;display:flex;flex-direction:column;gap:5px">
+      <div class="flex between">
+        <span class="pill">${esc(lk.category)}</span>
+        <div class="flex">
+          <button class="btn btn-sm" style="padding:2px 6px;font-size:10.5px" onclick="copyWorldIdx(${idx})">Copy</button>
+          <a class="btn btn-primary btn-sm" style="padding:2px 7px;font-size:10.5px" href="${esc(lk.url)}" target="_blank" rel="noopener">Open ↗</a>
+        </div>
+      </div>
+      <strong style="font-size:12.5px">${esc(lk.label)}</strong>
+      <div class="muted truncate" style="font-size:11px" title="${esc(lk.query)}">${esc(lk.query)}</div>
+    </div>`).join("") || '<div class="muted">No matching search engines or platforms.</div>';
+}
+
+async function loadDiscProviders() {
+  try {
+    const d = await api("/api/v1/discovery/providers");
+    document.getElementById("disc-prov-pill").textContent = `${d.ready_keyless} Keyless · ${d.ready_api_key} Key Ready · ${d.unconfigured} Unconfigured · ${d.cache_entries} Cached`;
+    document.getElementById("disc-prov-tbody").innerHTML = (d.items || []).map(p => `<tr>
+      <td><strong>${esc(p.label)}</strong><div class="muted" style="font-size:11px">${esc(p.key)}${p.requires_env.length ? ` · env: ${esc(p.requires_env.join(", "))}` : ""}</div></td>
+      <td>${esc(p.category)}</td>
+      <td><span class="pill ${p.mode==='local'?'primary':(p.mode==='keyless'?'pos':'neu')}">${esc(p.mode)}</span></td>
+      <td><span class="pill ${p.status==='ready'?'pos':'neg'}">${esc(p.status)}</span></td>
+      <td>${p.calls} / ${p.cache_hits} hit</td>
+      <td class="muted">${p.last_latency_ms != null ? `${p.last_latency_ms}ms` : "-"}</td>
+    </tr>`).join("");
+  } catch (err) { toast(err.message, "err"); }
+}
+
+async function clearDiscCache() {
+  const r = await api("/api/v1/discovery/cache/clear", { method: "POST" });
+  toast(`Cleared ${r.cleared} cached discovery response(s).`);
+  loadDiscProviders();
+}
+
+let latestDiscResults = [];
+let latestDiscAiPrompt = "";
+
+function worldPackUrls(pack) {
+  const maps = {
+    "Core Web": ["Google Exact", "Bing", "DuckDuckGo Exact", "Brave Search", "Startpage"],
+    "AI Search": ["Gemini (Open + Copy Prompt)", "Perplexity", "ChatGPT Search", "You.com", "Google Web Only (udm=14)"],
+    "Social Public": ["LinkedIn Profiles (site:)", "Facebook (site:)", "Instagram (site:)", "X / Twitter (site:)", "TikTok (site:)", "Reddit (site:)", "YouTube (site:)"],
+    "Companies": ["OpenCorporates", "GLEIF LEI Registry", "ROR Organizations", "SEC EDGAR", "Google Patents"],
+  };
+  const wanted = new Set(maps[pack] || []);
+  return worldLinksCache.filter(l => wanted.has(l.label)).map(l => l.url);
+}
+function openWorldPack(pack) {
+  const urls = worldPackUrls(pack);
+  if (!urls.length) return toast("Click World Search & Social Links first.", "err");
+  urls.forEach(u => window.open(u, "_blank", "noopener"));
+  toast(`Opened ${urls.length} ${pack} tabs.`);
+}
+function copyWorldPackCmd(browser, pack) {
+  const urls = worldPackUrls(pack);
+  if (!urls.length) return toast("Click World Search & Social Links first.", "err");
+  const q = u => '"' + String(u).replace(/[`"$]/g, "") + '"';
+  const cmd = browser === "chrome"
+    ? `Start-Process chrome.exe -ArgumentList "--incognito", ${urls.map(q).join(", ")}`
+    : `Start-Process firefox.exe -ArgumentList "-private-window", ${urls.map(q).join(", ")}`;
+  navigator.clipboard?.writeText(cmd).then(() => toast(`Copied ${browser} incognito command (${urls.length} tabs)`)).catch(() => toast(cmd));
+}
+function copyDiscAiPrompt() {
+  if (latestDiscAiPrompt) navigator.clipboard?.writeText(latestDiscAiPrompt).then(() => toast("Copied deep-research prompt")).catch(() => toast(latestDiscAiPrompt));
+}
+async function runDiscoveryAiSynth() {
+  const q = document.getElementById("disc-name").value.trim() || document.getElementById("disc-user").value.trim() || document.getElementById("disc-url").value.trim();
+  if (!q) return toast("Enter a name, username, or URL first.", "err");
+  const allow_network = document.getElementById("disc-pub").checked;
+  const d = await api("/api/v1/discovery/ai-synthesize", { method: "POST", body: JSON.stringify({ query: q, results: latestDiscResults, allow_network }) });
+  document.getElementById("disc-ai-card").style.display = "block";
+  document.getElementById("disc-ai-backend").textContent = `${d.backend} (${d.model})`;
+  document.getElementById("disc-ai-summary").textContent = d.summary || "";
+  latestDiscAiPrompt = d.prompt_for_ai || "";
+}
+
+let discActiveSrc = "all";
+
+function setDiscSrcFilter(src) {
+  discActiveSrc = src;
+  document.querySelectorAll("#disc-src-filters button").forEach(b => b.classList.toggle("btn-primary", b.dataset.src === src));
+  renderDiscFindings();
+}
+
+function renderDiscFindings() {
+  const hideNoise = Boolean(document.getElementById("disc-hide-noise")?.checked);
+  const sortMode = document.getElementById("disc-sort")?.value || "confidence";
+  let shown = latestDiscResults.filter(r =>
+    (discActiveSrc === "all" || (discActiveSrc === "__exact__" ? (r.signals || []).some(s => ["Exact Name","Exact Phrase","Starts Title","Exact in Bio","Phone Match"].includes(s)) : r.source === discActiveSrc)) &&
+    (!hideNoise || !r.low_relevance)
+  );
+  shown = [...shown].sort((a, b) => {
+    if (sortMode === "date") return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+    if (sortMode === "source") return String(a.source || "").localeCompare(String(b.source || ""));
+    return (b.confidence || 0) - (a.confidence || 0) || (b.cross_source_count || 1) - (a.cross_source_count || 1);
+  });
+  const hiddenNoise = latestDiscResults.filter(r => r.low_relevance).length;
+  const cntEl = document.getElementById("disc-findings-count");
+  if (cntEl) cntEl.textContent = `${shown.length} / ${latestDiscResults.length} shown${hideNoise && hiddenNoise ? ` (${hiddenNoise} noise hidden)` : ""}`;
+  document.getElementById("disc-tbody").innerHTML = shown.length ? shown.map(r => {
+    const sigPills = (r.signals || []).slice(0, 5).map(s => `<span class="pill ${s.includes('Exact')||s==='Phone Match'||s==='Org Match'||s==='Location Match'||s==='Handle Match'?'pos':(s==='Broad Fallback'?'neg':'')}" style="font-size:10px;padding:1px 6px">${esc(s)}</span>`).join(" ");
+    const dt = r.published_at ? ` · <span>${esc(r.published_at.slice(0,10))}</span>` : "";
+    return `<tr>
+      <td><strong>${esc(r.title)}</strong>${sigPills ? `<div class="flex" style="gap:4px;margin-top:4px">${sigPills}</div>` : ""}</td>
+      <td><span class="pill primary">${esc(r.source)}</span></td>
+      <td><strong>${Math.round(r.confidence*100)}%</strong></td>
+      <td><span class="pill ${r.match_level==='verified'?'pos':(r.match_level==='possible'?'neu':'')}">${esc(r.low_relevance ? "low" : r.match_level)}</span></td>
+      <td class="muted">${esc(r.subtitle || "")}${dt}<br>${esc((r.match_reasons||[]).join(" • "))}${r.source_url ? ` <a href="${esc(r.source_url)}" target="_blank" rel="noopener" style="color:#67e8f9">Source ↗</a>` : ""}</td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="5" class="empty">No matching records for this filter (try unchecking "Hide low-relevance").</td></tr>';
+}
+
+function renderDiscSrcChips() {
+  const counts = {};
+  latestDiscResults.forEach(r => { counts[r.source] = (counts[r.source] || 0) + 1; });
+  const exactCnt = latestDiscResults.filter(r => (r.signals || []).some(s => ["Exact Name","Exact Phrase","Starts Title","Exact in Bio","Phone Match"].includes(s))).length;
+  const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const box = document.getElementById("disc-src-filters");
+  if (!box) return;
+  if (!keys.length) { box.innerHTML = ""; return; }
+  discActiveSrc = "all";
+  box.innerHTML = `<button class="btn btn-sm btn-primary" data-src="all" onclick="setDiscSrcFilter('all')">All (${latestDiscResults.length})</button>` +
+    (exactCnt ? `<button class="btn btn-sm" data-src="__exact__" onclick="setDiscSrcFilter('__exact__')">★ Exact/High (${exactCnt})</button>` : "") +
+    keys.map(k => `<button class="btn btn-sm" data-src="${esc(k)}" onclick="setDiscSrcFilter('${esc(k)}')">${esc(k)} (${counts[k]})</button>`).join("");
+}
+
+let latestDiscResponse = null;
+
+function exportDiscoveryJson() {
+  if (!latestDiscResponse) return toast("Run a search first.", "err");
+  const blob = new Blob([JSON.stringify(latestDiscResponse, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `discovery_dossier_${Date.now()}.json`;
+  a.click();
+}
+
+function exportDiscoveryCsv() {
+  if (!latestDiscResults.length) return toast("Run a search first.", "err");
+  const cols = ["title", "source", "confidence", "match_level", "low_relevance", "published_at", "subtitle", "source_url"];
+  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [cols.join(","), ...latestDiscResults.map(r => cols.map(c => escCsv(r[c])).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `discovery_findings_${Date.now()}.csv`;
+  a.click();
+}
+
+async function runDiscovery() {
+  const full_name = document.getElementById("disc-name").value.trim();
+  const phone = document.getElementById("disc-phone").value.trim() || null;
+  const username = document.getElementById("disc-user").value.trim();
+  const profile_url = document.getElementById("disc-url").value.trim();
+  const organization = document.getElementById("disc-org")?.value.trim() || "";
+  const location = document.getElementById("disc-loc")?.value.trim() || "";
+  const profile = document.getElementById("disc-profile")?.value || "all";
+  const consent_confirmed = document.getElementById("disc-consent").checked;
+  const allow_public_apis = document.getElementById("disc-pub").checked;
+  const st = document.getElementById("disc-status");
+  st.textContent = "Running exact-phrase-first APIs, disambiguation scorer, AI brief & World Links...";
+  const qLink = full_name || username || profile_url;
+  const linksPromise = (allow_public_apis && qLink) ? loadWorldSearchLinks().catch(() => {}) : Promise.resolve();
+  try {
+    const [d] = await Promise.all([
+      api("/api/v1/discovery/search", { method: "POST", body: JSON.stringify({ full_name, phone, username, profile_url, organization, location, profile, consent_confirmed, allow_public_apis }) }),
+      linksPromise,
+    ]);
+    latestDiscResponse = d;
+    latestDiscResults = d.results || [];
+    const acc = d.accuracy_summary || {};
+    const accBar = document.getElementById("disc-acc-bar");
+    if (accBar) {
+      accBar.style.display = "block";
+      accBar.innerHTML = `<strong>Accuracy Breakdown:</strong> <span class="pill pos">${acc.exact_hits||0} Exact-Phrase Hits</span> <span class="pill pos">${acc.verified_count||0} Verified</span> <span class="pill neu">${acc.possible_count||0} Possible</span> <span class="pill">${acc.uncertain_count||0} Uncertain</span> <span class="pill">${acc.low_relevance_count||0} Low-Relevance</span> · <strong>${acc.duplicate_clusters||0}</strong> duplicate/cross-source clusters · <strong>${acc.unique_sources_hit||0}</strong> sources hit`;
+    }
+    const dupNote = (d.potential_duplicates || []).length ? ` · ${d.potential_duplicates.length} duplicate cluster(s)` : "";
+    st.textContent = `Found ${d.total_results} finding(s) (${acc.exact_hits||0} exact)${dupNote} at ${d.retrieved_at.slice(0,19).replace("T"," ")} UTC`;
+    document.getElementById("disc-sources-box").innerHTML = Object.entries(d.sources || {}).map(([k, v]) => {
+      const perf = v.cached ? " · cached" : (v.latency_ms != null ? ` · ${v.latency_ms}ms` : "");
+      return `
+      <div class="card"><div class="card-title"><span>${esc(k)}</span><span class="pill ${v.status==='ok'?'pos':(v.status==='unconfigured'||v.status==='skipped'?'neu':'neg')}">${esc(v.status)} (${v.count})${esc(perf)}</span></div>
+      <div class="muted">${esc(v.reason || "Queried successfully")}</div></div>`;
+    }).join("");
+    renderDiscSrcChips();
+    renderDiscFindings();
+    if (allow_public_apis && qLink) {
+      runDiscoveryAiSynth().catch(() => {});
+    }
+    loadDiscAudit();
+    loadDiscProviders();
+  } catch (err) { st.textContent = err.message; toast(err.message, "err"); }
+}
+
+["disc-name", "disc-phone", "disc-user", "disc-url", "disc-org", "disc-loc"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") runDiscovery(); });
+});
+async function addAuthRecord() {
+  try {
+    await api("/api/v1/discovery/records", { method: "POST", body: JSON.stringify({
+      full_name: document.getElementById("ar-name").value.trim(),
+      phone: document.getElementById("ar-phone").value.trim() || null,
+      organization: document.getElementById("ar-org").value.trim(),
+      source_url: document.getElementById("ar-url").value.trim(),
+    })});
+    toast("Authorized record saved.");
+  } catch (err) { toast(err.message, "err"); }
+}
+async function loadDiscAudit() {
+  const d = await api("/api/v1/discovery/audit");
+  document.getElementById("disc-audit-tbody").innerHTML = d.items.length ? d.items.map(a => `<tr>
+    <td>${esc(a.query_name || "-")}</td>
+    <td>${a.has_phone ? "Yes (hashed)" : "No"}</td>
+    <td>${a.consent_confirmed ? "Yes" : "No"}</td>
+    <td>${a.results_count}</td>
+    <td class="muted">${esc((a.created_at||"").slice(0,19).replace("T"," "))}</td>
+  </tr>`).join("") : '<tr><td colspan="5" class="empty">No audit logs yet.</td></tr>';
+}
+async function clearDiscAudit() {
+  await api("/api/v1/discovery/audit", { method: "DELETE" });
+  loadDiscAudit();
+}
+
+// 6c. MOBILE SECURITY & REPORTS
+async function loadMobilePanel() {
+  try {
+    const [tools, masvs] = await Promise.all([api("/api/v1/mobile/tools/status"), api("/api/v1/mobile/masvs")]);
+    document.getElementById("mob-tools-pill").textContent = `ADB: ${tools.adb_installed ? "Ready" : "Missing"} · MobSF: ${tools.mobsf.status}`;
+    document.getElementById("mob-masvs-tbody").innerHTML = (masvs.controls || []).map(c => `<tr><td><strong>${esc(c.id)}</strong></td><td>${esc(c.domain)}</td><td class="muted">${esc(c.desc)}</td><td><select style="padding:3px 6px;font-size:11.5px;background:#0f172a;color:var(--text);border:1px solid var(--border);border-radius:6px"><option>Unchecked</option><option>Pass</option><option>Fail</option><option>N/A</option></select></td></tr>`).join("");
+  } catch (err) { toast(err.message, "err"); }
+}
+async function scanAdbDevices() {
+  const ok = document.getElementById("mob-scope-ok").checked;
+  const out = document.getElementById("mob-adb-out");
+  try {
+    const d = await api(`/api/v1/mobile/devices?scope_confirmed=${ok}`);
+    if (!d.adb_installed) { out.textContent = d.reason; return; }
+    out.textContent = d.devices.length ? d.devices.map(x => `${x.serial} (${x.state}) ${x.model||""} Android ${x.android_version||""}`).join(" | ") : "No authorized ADB devices connected.";
+  } catch (err) { out.textContent = err.message; toast(err.message, "err"); }
+}
+function showAuditResult(d) {
+  document.getElementById("mob-result-card").style.display = "block";
+  const grade = d.metadata?.grade ? ` · Grade ${d.metadata.grade}` : "";
+  document.getElementById("mob-res-title").textContent = `${d.target_name} (${d.platform.toUpperCase()})${grade}`;
+  document.getElementById("mob-res-score").textContent = `Risk ${d.risk_score}/100`;
+  document.getElementById("mob-res-tbody").innerHTML = (d.findings || []).map(f => `<tr>
+    <td><span class="pill ${f.severity==='CRITICAL'||f.severity==='HIGH'?'neg':(f.severity==='MEDIUM'?'neu':'')}">${esc(f.severity)}</span></td>
+    <td><strong>${esc(f.masvs_id)}</strong><br><span class="muted">${esc(f.mastg_id)}</span></td>
+    <td><strong>${esc(f.title)}</strong><div class="muted">${esc(f.evidence)}</div></td>
+    <td class="muted">${esc(f.remediation)}</td>
+  </tr>`).join("") || '<tr><td colspan="4" class="empty">No issues flagged!</td></tr>';
+}
+async function runWebPostureAudit() {
+  const url = document.getElementById("mob-web-url").value.trim();
+  if (!url) return toast("Enter a target URL first", "err");
+  try {
+    const d = await api("/api/v1/mobile/audit/web", {
+      method: "POST",
+      body: JSON.stringify({
+        url,
+        scope_confirmed: document.getElementById("mob-scope-ok").checked,
+        scope_note: document.getElementById("mob-scope-note").value.trim(),
+        allow_localhost: document.getElementById("mob-web-local").checked,
+      }),
+    });
+    showAuditResult(d);
+    toast(`Web posture audit complete: ${d.findings.length} finding(s)`);
+  } catch (err) { toast(err.message, "err"); }
+}
+async function uploadConfigScan() {
+  const f = document.getElementById("mob-cfg-file").files[0];
+  if (!f) return toast("Choose a config/source file first", "err");
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("scope_confirmed", document.getElementById("mob-scope-ok").checked ? "true" : "false");
+  fd.append("scope_note", document.getElementById("mob-scope-note").value.trim());
+  try {
+    const res = await fetch("/api/v1/mobile/audit/config", { method: "POST", body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.detail || "Scan failed");
+    showAuditResult(d);
+    toast(`Config scan complete: ${d.findings.length} finding(s)`);
+  } catch (err) { toast(err.message, "err"); }
+}
+async function uploadMobileBinary(kind) {
+  const fileEl = document.getElementById(kind === "apk" ? "mob-apk-file" : "mob-ipa-file");
+  if (!fileEl.files[0]) return toast(`Choose an .${kind} file first`, "err");
+  const fd = new FormData();
+  fd.append("file", fileEl.files[0]);
+  fd.append("scope_confirmed", document.getElementById("mob-scope-ok").checked ? "true" : "false");
+  fd.append("scope_note", document.getElementById("mob-scope-note").value.trim());
+  try {
+    const res = await fetch(`/api/v1/mobile/analyze/${kind}`, { method: "POST", body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.detail || "Analysis failed");
+    document.getElementById("mob-result-card").style.display = "block";
+    document.getElementById("mob-res-title").textContent = `${d.target_name} (${d.platform.toUpperCase()})`;
+    document.getElementById("mob-res-score").textContent = `Risk ${d.risk_score}/100`;
+    document.getElementById("mob-res-tbody").innerHTML = (d.findings || []).map(f => `<tr>
+      <td><span class="pill ${f.severity==='CRITICAL'||f.severity==='HIGH'?'neg':(f.severity==='MEDIUM'?'neu':'')}">${esc(f.severity)}</span></td>
+      <td><strong>${esc(f.masvs_id)}</strong><br><span class="muted">${esc(f.mastg_id)}</span></td>
+      <td><strong>${esc(f.title)}</strong><div class="muted">${esc(f.evidence)}</div></td>
+      <td class="muted">${esc(f.remediation)}</td>
+    </tr>`).join("") || '<tr><td colspan="4" class="empty">No findings flagged.</td></tr>';
+    toast(`Analysis complete: ${d.findings.length} finding(s)`);
+  } catch (err) { toast(err.message, "err"); }
+}
+async function loadMobReports() {
+  const d = await api("/api/v1/mobile/assessments");
+  document.getElementById("rep-tbody").innerHTML = d.items.length ? d.items.map(a => {
+    const sc = a.severity_counts || {};
+    return `<tr>
+      <td><strong>${esc(a.target_name)}</strong><div class="muted">${esc(a.package_name || "")}</div></td>
+      <td><span class="pill primary">${esc(a.platform.toUpperCase())}</span></td>
+      <td><strong>${a.risk_score}/100</strong></td>
+      <td class="muted">${sc.CRITICAL||0} / ${sc.HIGH||0} / ${sc.MEDIUM||0} / ${sc.LOW||0}</td>
+      <td class="muted">${esc((a.created_at||"").slice(0,19).replace("T"," "))}</td>
+      <td class="flex">
+        <a class="btn btn-primary btn-sm" href="/api/v1/mobile/assessments/${esc(a.id)}/report.html" target="_blank">HTML</a>
+        <a class="btn btn-sm" href="/api/v1/mobile/assessments/${esc(a.id)}/report.json">JSON</a>
+        <button class="btn btn-danger btn-sm" onclick="delMobReport('${esc(a.id)}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="6" class="empty">No mobile assessments saved yet.</td></tr>';
+}
+async function delMobReport(id) {
+  await api(`/api/v1/mobile/assessments/${encodeURIComponent(id)}`, { method: "DELETE" });
+  loadMobReports();
+}
+
+// 7. SETTINGS
+async function loadSettings() {
+  const s = await api("/api/v1/config/status");
+  document.getElementById("set-cards").innerHTML = `
+    <div class="card"><div class="card-title"><span>Core & Database</span><span class="pill pos">Active</span></div>
+      <div class="muted" style="line-height:1.9">App: <strong>${esc(s.app_name)}</strong><br>Version: <strong>${esc(s.version)}</strong><br>Database: <strong>${esc(s.database_type)}</strong></div></div>
+    <div class="card"><div class="card-title"><span>LinkedIn Scraper</span><span class="pill ${s.linkedin.scraper_authenticated?'pos':'neu'}">${s.linkedin.scraper_authenticated?'Ready':'Standby'}</span></div>
+      <div class="muted" style="line-height:1.9">Env Creds Set: <strong>${s.linkedin.credentials_env_set}</strong><br>Env li_at Cookie: <strong>${s.linkedin.cookie_env_set}</strong><br>Extended Sections: <strong>${s.linkedin.extended_sections}</strong><br>Rest Interval: <strong>${s.linkedin.rest_seconds}s</strong></div></div>
+    <div class="card"><div class="card-title"><span>Facebook & Analyzer</span><span class="pill ${s.facebook.configured?'pos':'neu'}">${s.facebook.configured?'Connected':'Demo / Standby'}</span></div>
+      <div class="muted" style="line-height:1.9">Graph Version: <strong>${esc(s.facebook.graph_version)}</strong><br>Webhook Secret: <strong>${s.facebook.webhook_secret_configured}</strong><br>Analyzer Mode: <strong>${esc(s.analyzer.backend)}</strong><br>Ollama Model: <strong>${esc(s.analyzer.ollama_model)}</strong><br>OpenAI Ready: <strong>${s.analyzer.openai_configured}</strong></div></div>`;
+}
+
+async function saveEnvConfig() {
+  const updates = {};
+  const add = (id, key) => { const v = document.getElementById(id).value.trim(); if (v) updates[key] = v; };
+  add("env-fb-pid", "FB_PAGE_ID");
+  add("env-fb-ver", "FB_GRAPH_API_VERSION");
+  add("env-fb-tok", "FB_PAGE_ACCESS_TOKEN");
+  add("env-li-at", "LINKEDIN_LI_AT");
+  add("env-ollama-url", "COMMENT_ANALYZER_BASE_URL");
+  add("env-ollama-model", "COMMENT_ANALYZER_MODEL");
+  add("env-searxng-url", "SEARXNG_URL");
+  add("env-brave-key", "BRAVE_SEARCH_API_KEY");
+  add("env-gemini-key", "GEMINI_API_KEY");
+  add("env-gcse-key", "GOOGLE_CSE_API_KEY");
+  add("env-gcse-cx", "GOOGLE_CSE_CX");
+  if (!Object.keys(updates).length) return toast("Enter at least one field to update", "err");
+  try {
+    const r = await api("/api/v1/config/env", { method: "POST", body: JSON.stringify({ updates }) });
+    toast(`Updated: ${r.updated_keys.join(", ")}`); loadSettings();
+  } catch (err) { toast(err.message, "err"); }
+}
+async function testFbConnection() {
+  const out = document.getElementById("set-diag-out");
+  try {
+    const r = await api("/api/v1/facebook/test-connection", { method: "POST" });
+    out.textContent = `Meta Graph OK: ${r.name} (ID ${r.page_id}, Followers: ${r.followers_count ?? "N/A"})`;
+    toast("Facebook connection verified!");
+  } catch (err) { out.textContent = `Meta Graph error: ${err.message}`; toast(err.message, "err"); }
+}
+async function checkAnalyzerHealth() {
+  const out = document.getElementById("set-diag-out");
+  try {
+    const r = await api("/api/v1/analyzer/health");
+    out.textContent = `Local AI Synth: OK | Heuristic: OK | Gemini: ${r.gemini_configured} | SearXNG: ${r.searxng_configured} | Brave: ${r.brave_configured} | Ollama reachable: ${r.ollama_reachable} | Models: ${(r.ollama_models||[]).join(", ")||"none"} | TypeSafe SDK: ${r.typesafe_sdk_installed} | OpenAI: ${r.openai_configured}`;
+  } catch (err) { out.textContent = err.message; }
+}
+async function uploadLiCsv() {
+  const f = document.getElementById("csv-li-file").files[0];
+  if (!f) return toast("Select a CSV file first", "err");
+  const fd = new FormData(); fd.append("file", f);
+  const res = await fetch("/api/v1/linkedin/profiles/upload-csv", { method: "POST", body: fd });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return toast(d?.error?.message || d?.detail || "Upload failed", "err");
+  toast(`Imported ${d.imported} LinkedIn profile(s)!`);
+}
+async function uploadFbCsv() {
+  const f = document.getElementById("csv-fb-file").files[0];
+  if (!f) return toast("Select a CSV file first", "err");
+  const fd = new FormData(); fd.append("file", f);
+  const res = await fetch("/api/v1/facebook/comments/upload-csv", { method: "POST", body: fd });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return toast(d?.error?.message || d?.detail || "Upload failed", "err");
+  toast(`Imported & analyzed ${d.imported} comment(s)!`);
+}
+
+// SSE Live Updates
+function connectSSE() {
+  const es = new EventSource("/api/v1/events");
+  es.onopen = () => {
+    document.getElementById("sse-dot").className = "dot ok";
+    document.getElementById("sse-text").textContent = "Live stream connected";
+  };
+  es.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (["bucket_task_updated","linkedin_imported","facebook_synced","facebook_comments_synced","comments_reanalyzed","webhook_received"].includes(msg.type)) {
+        refreshCurrent();
+      }
+    } catch {}
+  };
+  es.onerror = () => {
+    document.getElementById("sse-dot").className = "dot err";
+    document.getElementById("sse-text").textContent = "Stream reconnecting...";
+  };
+}
+
+connectSSE();
+loadOverview();
+</script>
+</body>
+</html>

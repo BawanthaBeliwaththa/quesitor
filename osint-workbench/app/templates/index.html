@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSINT Workbench — Local-First Media & Multi-Source Research</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --card: #172033;
+    --border: rgba(148,163,184,0.18);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #6366f1;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  .sidebar { width: 280px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px; flex-shrink: 0; }
+  .brand { padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .brand h1 { font-size: 16px; font-weight: 700; color: var(--accent); }
+  .brand p { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .guardrail-pill { font-size: 11px; padding: 6px 8px; border-radius: 6px; background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); margin-bottom: 10px; }
+  .side-heading { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 0.05em; margin: 10px 0 6px; text-transform: uppercase; }
+  .sess-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .sess-item { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); cursor: pointer; transition: 0.15s; }
+  .sess-item:hover, .sess-item.active { border-color: var(--accent); background: #1e293b; }
+  .sess-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sess-meta { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; }
+  .main { flex: 1; padding: 18px 24px 48px; overflow-y: auto; min-width: 0; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+  .tab-btn { border: 1px solid var(--border); background: var(--panel); color: var(--muted); padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .tab-btn.active { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .mode-panel { display: none; }
+  .mode-panel.active { display: block; }
+  .dropzone { border: 2px dashed rgba(56,189,248,0.45); border-radius: 12px; padding: 22px; text-align: center; background: rgba(17,24,39,0.8); cursor: pointer; margin-bottom: 18px; transition: 0.15s; }
+  .dropzone.drag { border-color: var(--ok); background: rgba(16,185,129,0.08); }
+  .dropzone h2 { font-size: 15px; margin-bottom: 4px; }
+  .dropzone p { font-size: 12px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  #map, #res-map { width: 100%; height: 320px; border-radius: 8px; background: #0f172a; }
+  .btn { border: 1px solid var(--border); background: #1e293b; color: var(--text); padding: 7px 12px; border-radius: 7px; font-size: 12.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+  .btn:hover { background: #334155; }
+  .btn-primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .btn-primary:hover { background: #4f46e5; }
+  .btn-err { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+  input[type="text"], input[type="search"] { background: #0f172a; border: 1px solid var(--border); color: var(--text); padding: 9px 12px; border-radius: 8px; font-size: 13.5px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .cand { border: 1px solid var(--border); border-radius: 9px; padding: 10px; margin-bottom: 9px; background: #0f172a; }
+  .cand-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; gap: 8px; }
+  .cand ul { margin-left: 16px; font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+  .pill { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: rgba(56,189,248,0.16); color: #7dd3fc; display: inline-block; white-space: nowrap; }
+  .pill.ok { background: rgba(16,185,129,0.16); color: #6ee7b7; }
+  .pill.off { background: rgba(245,158,11,0.16); color: #fcd34d; }
+  .pill.err { background: rgba(239,68,68,0.18); color: #fca5a5; }
+  .spec-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .src-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; margin-top: 10px; }
+  .src-chip { display: flex; gap: 7px; align-items: flex-start; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: #0f172a; font-size: 12px; cursor: pointer; }
+  .res-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .link-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .link-row a { color: #7dd3fc; text-decoration: none; }
+  .link-row a:hover { text-decoration: underline; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; font-size: 12.5px; z-index: 999; }
+  @media (max-width: 960px) { body { flex-direction: column; } .sidebar { width: 100%; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <h1>OSINT Workbench</h1>
+    <p>Local-first media forensics &amp; multi-source public OSINT research. Zero private scraping.</p>
+  </div>
+  <div class="guardrail-pill">
+    {% if config.network.enabled %}
+      ⚠ Outbound network enabled in config
+    {% else %}
+      ✓ Localhost-only default (opt-in lookups)
+    {% endif %}
+    · Reverse search: {{ "ON" if config.reverse_search.enabled else "OFF" }}
+  </div>
+  <div style="display:flex;gap:6px;margin-bottom:10px">
+    <a class="btn" style="flex:1;justify-content:center;font-size:11.5px;padding:5px 8px" href="/">Quesitor</a>
+    <a class="btn" style="flex:1;justify-content:center;font-size:11.5px;padding:5px 8px" href="/browser-demo/">Privacy Demo</a>
+  </div>
+  <div class="side-heading">Media Sessions</div>
+  <div class="sess-list" id="sess-list" style="max-height:240px"><div class="muted">No sessions yet.</div></div>
+  <div class="side-heading">Saved Research Runs</div>
+  <div class="sess-list" id="runs-list"><div class="muted">No research runs yet.</div></div>
+</aside>
+
+<main class="main">
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-research" onclick="switchMode('research')">◈ Multi-Source Research Hub</button>
+    <button class="tab-btn" id="tab-media" onclick="switchMode('media')">◎ Media Analysis (EXIF / ENF / Doppler)</button>
+    <button class="tab-btn" id="tab-diag" onclick="switchMode('diag')">⚙ System Diagnostics</button>
+  </div>
+
+  <!-- MODE 1: MULTI-SOURCE RESEARCH HUB -->
+  <section class="mode-panel active" id="panel-research">
+    <div class="card">
+      <h3>
+        <span>Public-Source OSINT Research</span>
+        <span class="pill" id="detected-kind">Auto-detects domain, URL, IP, hash, coords, or topic</span>
+      </h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input id="res-query" type="search" style="flex:1;min-width:260px" placeholder="Enter domain (example.org), URL, public IP, SHA-256 hash, lat,lon, place, or topic..." oninput="previewClassify()">
+        <select id="res-scope" style="background:#0f172a;border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:12.5px" title="Optional site: operator for public web/metasearch/RSS/AI APIs">
+          <option value="">Scope: All Public Web</option>
+          <option value="site:facebook.com">Facebook (public indexed)</option>
+          <option value="site:instagram.com">Instagram (public indexed)</option>
+          <option value="site:linkedin.com/in">LinkedIn (public indexed)</option>
+          <option value="site:x.com">X / Twitter (public indexed)</option>
+          <option value="site:tiktok.com">TikTok (public indexed)</option>
+          <option value="site:threads.net">Threads (public indexed)</option>
+          <option value="site:reddit.com">Reddit (public indexed)</option>
+          <option value="site:youtube.com">YouTube (public indexed)</option>
+          <option value="site:t.me">Telegram (public t.me)</option>
+          <option value="filetype:pdf">PDF Documents</option>
+        </select>
+        <button class="btn btn-primary" onclick="runAiResearchQuery()">⚡ AI Search &amp; Synthesize</button>
+        <button class="btn" onclick="runResearchQuery()">Run Research</button>
+        <button class="btn" onclick="buildDorksOnly()">Generate Search Links (Offline)</button>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-bottom:6px">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="res-allow-net" checked>
+          <span>Auto-run ready public APIs (LinkedIn/FB/IG/TikTok/YT/X/Medium/Substack/Quora public RSS indexes, Google/Bing News RSS, DNS, RDAP, TLS, crt.sh, Wayback, Wikipedia/Wikidata, DuckDuckGo, Bluesky, OSM, GitHub/GitLab, Stack Overflow, npm, HF, OpenAlex/ORCID/CrossRef/arXiv/PubMed/Europe PMC/Zenodo, Archive.org/Open Library/Wikimedia, GLEIF/ROR, HN, GDELT + configured SearXNG/Brave/Gemini)</span>
+        </label>
+        <button class="btn" style="padding:3px 8px;font-size:11.5px" onclick="selectAutoSources()">Auto-Select Ready</button>
+        <button class="btn" style="padding:3px 8px;font-size:11.5px" onclick="toggleAllSources(true)">All</button>
+        <button class="btn" style="padding:3px 8px;font-size:11.5px" onclick="toggleAllSources(false)">None</button>
+        <button class="btn" style="padding:3px 8px;font-size:11.5px" onclick="clearResearchCache()">Clear Cache</button>
+      </div>
+      <div id="auto-api-bar" class="muted" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:#0f172a;margin:6px 0;font-size:12px">Loading Auto-API provider status...</div>
+      <div class="src-grid" id="src-grid"></div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <div class="muted" style="margin-bottom:6px"><strong>Batch Research</strong> (one domain, URL, IP, hash, or topic per line):</div>
+        <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
+          <textarea id="res-batch" style="flex:1;min-width:260px;min-height:60px;background:#0f172a;border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-family:inherit;font-size:12.5px" placeholder="example.org&#10;ietf.org&#10;Colombo, Sri Lanka"></textarea>
+          <button class="btn" onclick="runBatchResearch()">Run Batch</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="research-output" style="display:none">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h3 id="ro-title" style="margin:0">Research Result</h3>
+          <div class="muted" id="ro-meta"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn btn-primary" id="ro-html-link" target="_blank">HTML Brief</a>
+          <a class="btn" id="ro-md-link" target="_blank">Markdown</a>
+          <a class="btn" id="ro-json-link" target="_blank">JSON</a>
+          <button class="btn btn-err" id="ro-del-btn">Delete Run</button>
+        </div>
+      </div>
+
+      <div class="card" id="ro-case-card">
+        <h3>Case Notes &amp; Tags <button class="btn" onclick="saveRunMeta()">Save Notes</button></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input id="ro-tags" type="text" style="flex:1;min-width:220px" placeholder="Tags (comma-separated, e.g. incident-42, verification, dns)">
+        </div>
+        <textarea id="ro-notes" style="width:100%;min-height:64px;background:#0f172a;border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;font-family:inherit;font-size:12.5px" placeholder="Add investigator notes, verification status, or source links..."></textarea>
+      </div>
+
+      <div class="grid" id="ro-map-timeline" style="display:none">
+        <div class="card">
+          <h3>Geocoded Locations Map <span class="muted">OpenStreetMap / Nominatim</span></h3>
+          <div id="res-map"></div>
+        </div>
+        <div class="card">
+          <h3>Correlated Timeline</h3>
+          <div id="ro-timeline"></div>
+        </div>
+      </div>
+
+      <div id="ro-ai-card" class="card" style="display:none;border-color:rgba(56,189,248,0.45)">
+        <h3><span>⚡ AI Search Synthesis Brief</span><span class="pill ok" id="ro-ai-backend">local_extractive</span></h3>
+        <div id="ro-ai-summary" style="white-space:pre-wrap;font-size:13px;line-height:1.6;margin-bottom:10px"></div>
+        <div id="ro-ai-cites" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+        <button class="btn" style="font-size:11.5px;padding:4px 9px" onclick="copyAiPrompt()">Copy Deep-Research Prompt (for Gemini / Perplexity)</button>
+      </div>
+
+      <div class="res-cards" id="ro-cards"></div>
+    </div>
+  </section>
+
+  <!-- MODE 2: MEDIA ANALYSIS -->
+  <section class="mode-panel" id="panel-media">
+    <div class="dropzone" id="dropzone">
+      <h2>Drop image, video, or audio file to analyze locally</h2>
+      <p>Or click to choose a file (max {{ config.max_upload_mb }} MB). Stored exclusively under <code>./data/</code>.</p>
+      <input type="file" id="file-input" hidden accept="image/*,video/*,audio/*">
+    </div>
+
+    <div id="empty-state" class="card">
+      <h3>Ready for Media Analysis</h3>
+      <p class="muted">Upload a JPEG (with EXIF GPS/text), WAV/MP3 audio (50/60 Hz ENF &amp; Doppler sweep analysis), or video file to inspect structured clues, candidate map markers, and a self-contained HTML report.</p>
+    </div>
+
+    <div id="session-view" style="display:none">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h3 id="sv-title" style="margin:0">Session</h3>
+          <div class="muted" id="sv-meta"></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <a class="btn btn-primary" id="sv-report-link" target="_blank">Download HTML Report</a>
+          <button class="btn btn-err" id="sv-del-btn">Delete</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h3>Candidate Locations Map <span class="muted">OSM / Leaflet (markers sized by confidence)</span></h3>
+            <div id="map"></div>
+            <div class="muted" id="map-note" style="margin-top:6px"></div>
+          </div>
+          <div class="card" id="spec-card" style="display:none">
+            <h3>Audio Spectrogram (Low-Frequency ENF / Doppler Band)</h3>
+            <img id="spec-img" class="spec-img" alt="Audio Spectrogram">
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Reasoning Panel &amp; Ranked Evidence</h3>
+            <div id="reasoning-panel"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Clue Timeline &amp; Extractor Outputs</h3>
+        <table>
+          <thead><tr><th>Extractor</th><th>Status</th><th>Structured Summary</th></tr></thead>
+          <tbody id="clues-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <!-- MODE 3: SYSTEM DIAGNOSTICS -->
+  <section class="mode-panel" id="panel-diag">
+    <div class="card">
+      <h3>Local Tooling, ML Models &amp; Security Flags <button class="btn" onclick="loadDiagnostics()">↻ Refresh</button></h3>
+      <div id="diag-body" class="muted">Loading diagnostics...</div>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+let activeId = null;
+let activeRunId = null;
+let mediaMap = null, mediaLayer = null;
+let resMap = null, resLayer = null;
+let allSources = [];
+
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, s => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
+}
+function notify(msg) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+function switchMode(mode) {
+  ["research", "media", "diag"].forEach(m => {
+    document.getElementById("tab-" + m).classList.toggle("active", mode === m);
+    document.getElementById("panel-" + m).classList.toggle("active", mode === m);
+  });
+  if (mode === "media" && mediaMap) setTimeout(() => mediaMap.invalidateSize(), 100);
+  if (mode === "research" && resMap) setTimeout(() => resMap.invalidateSize(), 100);
+  if (mode === "diag") loadDiagnostics();
+}
+
+async function loadDiagnostics() {
+  const r = await fetch("api/system/capabilities");
+  const d = await r.json();
+  const row = (obj) => Object.entries(obj).map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td><span class="pill ${v?'ok':'off'}">${v ? "Ready / ON" : "Missing / OFF"}</span></td></tr>`).join("");
+  document.getElementById("diag-body").innerHTML = `
+    <div class="grid">
+      <div><h4>External Binaries</h4><table>${row(d.binaries)}</table><p class="muted" style="margin-top:8px">For full ffmpeg/exiftool/tesseract support, run via <code>docker compose up --build</code> or install them on PATH.</p></div>
+      <div><h4>Python Packages &amp; Config</h4><table>${row(d.packages)}</table><h4 style="margin-top:12px">Privacy &amp; Network Flags</h4><table>${row(d.config)}</table></div>
+    </div>`;
+}
+
+async function runBatchResearch() {
+  const queries = document.getElementById("res-batch").value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (!queries.length) return notify("Enter at least one query in Batch Research.");
+  const chosen = [...document.querySelectorAll(".src-cb:checked")].map(cb => cb.value);
+  const allowNet = document.getElementById("res-allow-net").checked;
+  notify(`Running batch scan for ${queries.length} item(s)...`);
+  const r = await fetch("api/research/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ queries, sources: chosen.length ? chosen : null, allow_network: allowNet }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return notify(data.detail || "Batch scan failed");
+  notify(`Batch complete: ${data.count} run(s) saved.`);
+  if (data.runs && data.runs.length) renderResearchRun(data.runs[0]);
+  loadResearchRuns();
+}
+
+async function saveRunMeta() {
+  if (!activeRunId) return;
+  const notes = document.getElementById("ro-notes").value;
+  const tags = document.getElementById("ro-tags").value.split(",").map(s => s.trim()).filter(Boolean);
+  const r = await fetch(`api/research/runs/${encodeURIComponent(activeRunId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ notes, tags }),
+  });
+  if (!r.ok) return notify("Failed to save notes.");
+  notify("Case notes & tags saved.");
+  loadResearchRuns();
+}
+
+// ── Multi-Source Research Hub ───────────────────────────────────────────────
+async function initSources() {
+  const res = await fetch("api/research/providers");
+  const data = await res.json();
+  allSources = data.items || [];
+  document.getElementById("auto-api-bar").innerHTML =
+    `<strong>Auto-API Registry:</strong> <span class="pill ok">${data.ready_keyless} Keyless Ready</span> ` +
+    `<span class="pill ok">${data.ready_api_key} API-Key Ready</span> ` +
+    `<span class="pill off">${data.unconfigured} Unconfigured</span> ` +
+    `<span class="pill">${data.cache_entries} Cached</span> ` +
+    `· Total: <strong>${data.total}</strong> providers (parallel execution, 300s TTL cache)`;
+  document.getElementById("src-grid").innerHTML = allSources.map(s => {
+    const modeLbl = s.mode === "local" ? "Local" : (s.mode === "api_key" ? (s.configured ? "Key Ready" : "Key Missing") : "Keyless API");
+    const cls = (s.mode === "local" || s.configured) && s.mode !== "keyless" ? "ok" : (s.mode === "api_key" ? "err" : "off");
+    return `
+    <label class="src-chip" title="${esc(s.description)}">
+      <input type="checkbox" class="src-cb" value="${esc(s.key)}" ${!s.network ? "checked" : ""}>
+      <div>
+        <strong>${esc(s.label)}</strong><br>
+        <span class="pill ${cls}" style="margin-top:2px">${esc(s.category)} · ${modeLbl}</span>
+      </div>
+    </label>`;
+  }).join("");
+}
+
+async function clearResearchCache() {
+  const r = await fetch("api/research/cache/clear", { method: "POST" });
+  const d = await r.json().catch(() => ({}));
+  notify(`Cleared ${d.cleared ?? 0} cached API response(s).`);
+  document.getElementById("res-query").addEventListener("keydown", e => { if (e.key === "Enter") runAiResearchQuery(); });
+document.getElementById("src-grid").addEventListener("change", () => { manualSourceOverride = true; });
+initSources();
+}
+
+let manualSourceOverride = false;
+
+function toggleAllSources(checked) {
+  manualSourceOverride = true;
+  document.querySelectorAll(".src-cb").forEach(cb => { cb.checked = checked; });
+}
+
+let classifyTimer = null;
+function previewClassify() {
+  clearTimeout(classifyTimer);
+  classifyTimer = setTimeout(async () => {
+    const q = document.getElementById("res-query").value.trim();
+    if (!q) {
+      document.getElementById("detected-kind").textContent = "Auto-detects domain, URL, IP, hash, coords, or topic";
+      return;
+    }
+    const r = await fetch("api/research/classify", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q })
+    });
+    const d = await r.json();
+    document.getElementById("detected-kind").textContent = `Detected: ${d.kind.toUpperCase()} · ${d.suggested_sources.length} suggested`;
+  }, 220);
+}
+
+async function selectAutoSources() {
+  const q = document.getElementById("res-query").value.trim();
+  if (!q) return notify("Enter a query first.");
+  const r = await fetch("api/research/classify", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q })
+  });
+  const d = await r.json();
+  const set = new Set((d.suggested_sources || []).filter(k => {
+    const meta = allSources.find(s => s.key === k);
+    return !meta || meta.configured !== false;
+  }));
+  document.querySelectorAll(".src-cb").forEach(cb => { cb.checked = set.has(cb.value); });
+  notify(`Auto-selected ${set.size} ready source(s) for ${d.kind}`);
+}
+
+async function buildDorksOnly() {
+  const q = document.getElementById("res-query").value.trim();
+  if (!q) return notify("Enter a query first.");
+  const r = await fetch("api/research/dorks", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q })
+  });
+  const d = await r.json();
+  document.getElementById("research-output").style.display = "block";
+  document.getElementById("ro-map-timeline").style.display = "none";
+  document.getElementById("ro-title").textContent = `Search Query Links — ${d.query}`;
+  document.getElementById("ro-meta").textContent = `Offline mode · ${d.count} links generated (zero network calls)`;
+  document.getElementById("ro-md-link").style.display = "none";
+  document.getElementById("ro-html-link").style.display = "none";
+  document.getElementById("ro-json-link").style.display = "none";
+  document.getElementById("ro-case-card").style.display = "none";
+  document.getElementById("ro-del-btn").style.display = "none";
+  document.getElementById("ro-cards").innerHTML = renderSourceCard("query_builder", { ok: true, links: d.links });
+}
+
+function getScopedQuery() {
+  const base = document.getElementById("res-query").value.trim();
+  const sc = document.getElementById("res-scope")?.value || "";
+  if (!base) return "";
+  return sc ? `${sc} ${base}` : base;
+}
+
+async function runAiResearchQuery() {
+  const q = getScopedQuery();
+  if (!q) return notify("Enter a query first.");
+  const chosen = manualSourceOverride ? [...document.querySelectorAll(".src-cb:checked")].map(cb => cb.value) : [];
+  const allowNet = document.getElementById("res-allow-net").checked;
+  notify(`Running auto-API AI Search & synthesis for "${q}"...`);
+  const r = await fetch("api/research/ai-search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: q, sources: chosen.length ? chosen : null, allow_network: allowNet }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return notify(data.detail || "AI Search failed");
+  notify(`AI brief ready (${data.ai_synthesis?.backend || "local"}) · ${data.summary.sources_succeeded}/${data.summary.sources_total} sources OK`);
+  renderResearchRun(data);
+  loadResearchRuns();
+}
+
+let latestAiPrompt = "";
+function copyAiPrompt() {
+  if (latestAiPrompt) copyText(latestAiPrompt);
+}
+
+function getPackUrls(pack) {
+  const maps = {
+    "Core Web": ["Google Exact", "Bing", "DuckDuckGo Exact", "Brave Search", "Startpage"],
+    "AI Search": ["Gemini (Open + Copy Prompt)", "Perplexity", "ChatGPT Search", "You.com", "Google Web Only (udm=14)"],
+    "Social Public": ["LinkedIn Profiles (site:)", "Facebook (site:)", "Instagram (site:)", "X / Twitter (site:)", "TikTok (site:)", "Reddit (site:)", "YouTube (site:)"],
+    "Academic": ["Google Scholar", "OpenAlex", "Semantic Scholar", "arXiv", "ORCID"],
+    "Companies": ["OpenCorporates", "GLEIF LEI Registry", "ROR Organizations", "SEC EDGAR", "Google Patents"],
+  };
+  const wanted = new Set(maps[pack] || []);
+  return latestLinks.filter(l => wanted.has(l.label)).map(l => l.url);
+}
+
+function psQuote(u) {
+  return '"' + String(u).replace(/[`"$]/g, "") + '"';
+}
+
+function launchBrowserPack(pack) {
+  const urls = getPackUrls(pack);
+  if (!urls.length) return notify("Generate links first.");
+  urls.forEach(u => window.open(u, "_blank", "noopener"));
+  notify(`Opened ${urls.length} ${pack} tabs in your browser.`);
+}
+
+function copyIncognitoCmd(browser, pack) {
+  const urls = getPackUrls(pack);
+  if (!urls.length) return notify("Generate links first.");
+  const args = urls.map(psQuote).join(" ");
+  const cmd = browser === "chrome"
+    ? `Start-Process chrome.exe -ArgumentList "--incognito", ${urls.map(psQuote).join(", ")}`
+    : `Start-Process firefox.exe -ArgumentList "-private-window", ${urls.map(psQuote).join(", ")}`;
+  copyText(cmd);
+}
+
+async function runResearchQuery() {
+  const q = getScopedQuery();
+  if (!q) return notify("Enter a query first.");
+  const chosen = manualSourceOverride ? [...document.querySelectorAll(".src-cb:checked")].map(cb => cb.value) : [];
+  const allowNet = document.getElementById("res-allow-net").checked;
+  notify(`Running research for "${q}"...`);
+  const r = await fetch("api/research/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: q, sources: chosen.length ? chosen : null, allow_network: allowNet }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return notify(data.detail || "Research failed");
+  notify(`Done: ${data.summary.sources_succeeded}/${data.summary.sources_total} sources succeeded`);
+  renderResearchRun(data);
+  loadResearchRuns();
+}
+
+let latestLinks = [];
+let activeLinkCat = "All";
+
+function copyText(txt) {
+  navigator.clipboard?.writeText(txt).then(() => notify(`Copied: ${txt}`)).catch(() => notify(txt));
+}
+
+function renderLinkHubInner(links) {
+  latestLinks = links || [];
+  const cats = ["All", ...new Set(latestLinks.map(l => l.category))];
+  if (!cats.includes(activeLinkCat)) activeLinkCat = "All";
+  const pills = cats.map(c => {
+    const cnt = c === "All" ? latestLinks.length : latestLinks.filter(l => l.category === c).length;
+    return `<button class="btn ${activeLinkCat===c?'btn-primary':''}" style="padding:4px 9px;font-size:11.5px" onclick="setLinkCat('${esc(c)}')">${esc(c)} (${cnt})</button>`;
+  }).join("");
+  return `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input id="lh-filter" type="search" style="min-width:220px;flex:1;padding:6px 10px;font-size:12.5px" placeholder="Filter engines or social platforms (e.g. tiktok, yandex, scholar, site:)..." oninput="filterLinkHub()">
+      <span class="muted" id="lh-count">${latestLinks.length} links (manual browser lookup, zero scraping)</span>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+      <span class="muted"><strong>Browser Packs (Incognito-ready):</strong></span>
+      ${["Core Web","AI Search","Social Public","Academic","Companies"].map(pk =>
+        `<span style="display:inline-flex;gap:3px;align-items:center;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:#0f172a">
+          <button class="btn" style="padding:2px 6px;font-size:10.5px;border:0" onclick="launchBrowserPack('${pk}')">↗ ${pk}</button>
+          <button class="btn" style="padding:2px 5px;font-size:10px" title="Copy Chrome Incognito PowerShell command" onclick="copyIncognitoCmd('chrome','${pk}')">Chrome</button>
+          <button class="btn" style="padding:2px 5px;font-size:10px" title="Copy Firefox Private Window PowerShell command" onclick="copyIncognitoCmd('firefox','${pk}')">FF</button>
+        </span>`
+      ).join("")}
+    </div>
+    <div id="lh-cats" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${pills}</div>
+    <div id="lh-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:520px;overflow-y:auto;padding-right:4px"></div>`;
+}
+
+function setLinkCat(cat) {
+  activeLinkCat = cat;
+  document.querySelectorAll("#lh-cats button").forEach(b => {
+    b.classList.toggle("btn-primary", b.textContent.startsWith(cat + " ("));
+  });
+  filterLinkHub();
+}
+
+function copyLinkIdx(idx) {
+  const txt = (latestLinks[idx] || {}).query || "";
+  if (txt) copyText(txt);
+}
+
+function filterLinkHub() {
+  const grid = document.getElementById("lh-grid");
+  if (!grid) return;
+  const term = (document.getElementById("lh-filter")?.value || "").trim().toLowerCase();
+  const shown = latestLinks.map((l, idx) => ({ l, idx })).filter(({ l }) =>
+    (activeLinkCat === "All" || l.category === activeLinkCat) &&
+    (!term || `${l.category} ${l.label} ${l.query}`.toLowerCase().includes(term))
+  );
+  const cntEl = document.getElementById("lh-count");
+  if (cntEl) cntEl.textContent = `Showing ${shown.length} of ${latestLinks.length} links (manual browser lookup, zero scraping)`;
+  grid.innerHTML = shown.map(({ l: lk, idx }) => `
+    <div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#0f172a;display:flex;flex-direction:column;gap:5px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <span class="pill">${esc(lk.category)}</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn" style="padding:2px 6px;font-size:10.5px" onclick="copyLinkIdx(${idx})">Copy</button>
+          <a href="${esc(lk.url)}" target="_blank" rel="noopener" style="color:#7dd3fc;font-size:11.5px;text-decoration:none;font-weight:600">Open ↗</a>
+        </div>
+      </div>
+      <div style="font-size:12.5px;font-weight:600">${esc(lk.label)}</div>
+      <div class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(lk.query)}">${esc(lk.query)}</div>
+    </div>`).join("") || '<div class="muted">No matching search engines.</div>';
+}
+
+function renderSourceCard(key, payload) {
+  const meta = allSources.find(s => s.key === key) || { label: key };
+  const perf = payload?.cached ? " · cached" : (payload?.latency_ms != null ? ` · ${payload.latency_ms}ms` : "");
+  if (!payload || !payload.ok) {
+    const pillLbl = payload?.unconfigured ? "Unconfigured" : (payload?.skipped ? "Skipped (Offline)" : "Error");
+    return `<div class="card"><h3><span>${esc(meta.label)}</span><span class="pill ${payload?.skipped?'off':'err'}">${pillLbl}</span></h3><div class="muted">${esc(payload?.error || "Unavailable")}</div></div>`;
+  }
+  let body = "";
+  if (key === "query_builder") {
+    const out = `<div class="card" style="grid-column:1 / -1"><h3><span>${esc(meta.label)}</span><span class="pill ok">${(payload.links||[]).length} links</span></h3>${renderLinkHubInner(payload.links || [])}</div>`;
+    setTimeout(filterLinkHub, 0);
+    return out;
+  } else if (key === "dns") {
+    body = Object.entries(payload.records || {}).map(([rt, vals]) => `<div style="margin-bottom:6px;font-size:12px"><strong>${esc(rt)}</strong>: <span class="muted">${esc(vals.join(", "))}</span></div>`).join("") || '<div class="muted">No records</div>';
+  } else if (key === "rdap" || key === "ip_rdap") {
+    body = `<pre style="white-space:pre-wrap;font-size:11.5px;color:#cbd5e1;max-height:220px;overflow:auto">${esc(JSON.stringify(payload, null, 2))}</pre>`;
+  } else if (key === "tls_cert") {
+    body = `<div class="muted" style="line-height:1.7">Subject: <strong>${esc(payload.subject)}</strong><br>Issuer: <strong>${esc(payload.issuer)}</strong><br>Valid: ${esc(payload.not_before)} → ${esc(payload.not_after)}<br>SANs (${payload.san_count}): ${esc((payload.sans||[]).join(", "))}</div>`;
+  } else if (key === "http_headers") {
+    body = `<div class="muted" style="margin-bottom:6px">Status: <strong>${payload.status_code}</strong> · ${esc(payload.final_url)}</div>` +
+      Object.entries(payload.security_headers || {}).map(([k, v]) => `<div style="font-size:12px;margin-bottom:4px"><strong>${esc(k)}</strong>: <span class="muted">${esc(v)}</span></div>`).join("") +
+      (payload.missing_recommended?.length ? `<div style="margin-top:8px"><span class="pill off">Missing: ${esc(payload.missing_recommended.join(", "))}</span></div>` : "");
+  } else if (key === "crtsh") {
+    body = `<div class="muted" style="margin-bottom:6px">${payload.cert_entries} cert entries · ${payload.subdomains.length} unique subdomain(s)</div><div style="display:flex;flex-wrap:wrap;gap:5px">${(payload.subdomains||[]).map(sd => `<span class="pill">${esc(sd)}</span>`).join("")}</div>`;
+  } else if (key === "wayback") {
+    body = (payload.snapshots || []).map(s => `<div class="link-row"><span><strong>${esc(s.date)}</strong> <span class="pill">${esc(s.status)}</span></span><a href="${esc(s.archive_url)}" target="_blank" rel="noopener">Snapshot ↗</a></div>`).join("") || '<div class="muted">No snapshots</div>';
+  } else if (key === "nominatim") {
+    body = (payload.places || []).map(p => `<div style="margin-bottom:7px;font-size:12px"><strong>${esc(p.name)}</strong><div class="muted">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} (${esc(p.type||"place")})</div></div>`).join("") || '<div class="muted">No matches</div>';
+  } else if (["sec_edgar", "web_reuters", "web_soundcloud", "web_flickr", "web_vimeo", "profile_linkedin_in", "web_imdb", "web_goodreads", "web_spotify", "web_behance", "web_pinterest", "web_espn", "web_forbes", "web_bbc", "web_crunchbase", "web_eventbrite", "web_researchgate", "tvmaze_people", "musicbrainz_artists", "itunes_catalog", "openlibrary_authors", "thesportsdb_players", "clinicaltrials_studies", "federalregister_docs", "social_linkedin", "social_facebook", "social_instagram", "social_tiktok", "social_youtube", "social_x", "social_medium", "social_substack", "social_quora", "google_news_rss", "bing_news_rss", "commoncrawl", "brave_search", "searxng", "gemini_search", "wikipedia", "wikidata", "duckduckgo", "orcid", "crossref", "semantic_scholar", "archive_org", "github", "gitlab", "openalex", "arxiv", "gdelt", "hn_algolia", "gleif", "bluesky_actors", "bluesky_posts", "stackoverflow", "codeberg", "npm_packages", "huggingface", "pubmed", "europepmc", "dblp", "zenodo", "openlibrary", "wikimedia_commons", "ror_orgs", "loc_gov"].includes(key)) {
+    const ans = payload.answer ? `<div style="white-space:pre-wrap;font-size:12.5px;margin-bottom:8px;padding:8px;border-radius:6px;background:#0f172a;border:1px solid var(--border)">${esc(payload.answer)}</div>` : "";
+    body = ans + ((payload.items || []).map(it => {
+      const title = it.title || it.full_name || "Untitled";
+      const sub = it.snippet || it.description || it.summary || [it.domain, it.seendate, it.year, it.published, it.stars != null ? `★ ${it.stars}` : null].filter(Boolean).join(" · ");
+      return `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:12.5px"><a href="${esc(it.url||'#')}" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;font-weight:600">${esc(title)}</a><div class="muted">${esc(sub)}</div></div>`;
+    }).join("") || '<div class="muted">No results</div>');
+  } else {
+    body = `<pre style="white-space:pre-wrap;font-size:11.5px;color:#cbd5e1">${esc(JSON.stringify(payload, null, 2))}</pre>`;
+  }
+  return `<div class="card"><h3><span>${esc(meta.label)}</span><span class="pill ok">OK${esc(perf)}</span></h3>${body}</div>`;
+}
+
+function ensureResMap() {
+  if (resMap || typeof L === "undefined") return;
+  resMap = L.map("res-map").setView([20, 0], 2);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(resMap);
+  resLayer = L.layerGroup().addTo(resMap);
+}
+
+function renderResearchRun(run) {
+  activeRunId = run.run_id;
+  document.getElementById("research-output").style.display = "block";
+  document.getElementById("ro-title").textContent = `${run.query}`;
+  document.getElementById("ro-meta").textContent = `Run ${run.run_id} · Kind: ${run.kind} · ${run.summary.sources_succeeded}/${run.summary.sources_total} sources OK · ${run.summary.total_findings} findings`;
+  const mdLink = document.getElementById("ro-md-link");
+  mdLink.style.display = "inline-flex";
+  mdLink.href = `api/research/runs/${encodeURIComponent(run.run_id)}/report`;
+  const htmlLink = document.getElementById("ro-html-link");
+  htmlLink.style.display = "inline-flex";
+  htmlLink.href = `api/research/runs/${encodeURIComponent(run.run_id)}/report.html`;
+  const jsonLink = document.getElementById("ro-json-link");
+  jsonLink.style.display = "inline-flex";
+  jsonLink.href = `api/research/runs/${encodeURIComponent(run.run_id)}/report.json`;
+  document.getElementById("ro-case-card").style.display = "block";
+  document.getElementById("ro-notes").value = run.notes || "";
+  document.getElementById("ro-tags").value = (run.tags || []).join(", ");
+  const delBtn = document.getElementById("ro-del-btn");
+  delBtn.style.display = "inline-flex";
+  delBtn.onclick = async () => {
+    if (!confirm("Delete this saved research run?")) return;
+    await fetch(`api/research/runs/${encodeURIComponent(run.run_id)}`, { method: "DELETE" });
+    document.getElementById("research-output").style.display = "none";
+    loadResearchRuns();
+  };
+
+  const pts = run.summary.map_points || [];
+  const tl = run.summary.timeline || [];
+  const mt = document.getElementById("ro-map-timeline");
+  if (pts.length || tl.length) {
+    mt.style.display = "grid";
+    document.getElementById("ro-timeline").innerHTML = tl.length
+      ? tl.map(t => `<div class="link-row"><span>${esc(t.event)}</span><strong>${esc(t.date)}</strong></div>`).join("")
+      : '<div class="muted">No timeline dates extracted.</div>';
+    if (pts.length) {
+      ensureResMap();
+      if (resMap && resLayer) {
+        resLayer.clearLayers();
+        const b = [];
+        pts.forEach(p => {
+          L.circleMarker([p.lat, p.lon], { radius: 9, color: "#38bdf8", fillColor: "#10b981", fillOpacity: 0.65 })
+            .bindPopup(`<strong>${esc(p.label)}</strong>`).addTo(resLayer);
+          b.push([p.lat, p.lon]);
+        });
+        if (b.length === 1) resMap.setView(b[0], 11);
+        else resMap.fitBounds(b, { padding: [28, 28] });
+        setTimeout(() => resMap.invalidateSize(), 120);
+      }
+    }
+  } else {
+    mt.style.display = "none";
+  }
+
+  const aiCard = document.getElementById("ro-ai-card");
+  if (run.ai_synthesis) {
+    aiCard.style.display = "block";
+    document.getElementById("ro-ai-backend").textContent = `${run.ai_synthesis.backend} (${run.ai_synthesis.model || "auto"})`;
+    document.getElementById("ro-ai-summary").textContent = run.ai_synthesis.summary || "";
+    latestAiPrompt = run.ai_synthesis.prompt_for_ai || "";
+    document.getElementById("ro-ai-cites").innerHTML = (run.ai_synthesis.citations || []).slice(0, 12).map(c =>
+      `<a class="pill" href="${esc(c.url)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(c.source)}: ${esc((c.title||"").slice(0,38))} ↗</a>`
+    ).join("");
+  } else {
+    aiCard.style.display = "none";
+  }
+
+  document.getElementById("ro-cards").innerHTML = Object.entries(run.results || {}).map(([k, v]) => renderSourceCard(k, v)).join("");
+}
+
+async function loadResearchRuns() {
+  const res = await fetch("api/research/runs");
+  const data = await res.json();
+  const list = document.getElementById("runs-list");
+  if (!data.items.length) { list.innerHTML = '<div class="muted">No research runs yet.</div>'; return; }
+  list.innerHTML = data.items.map(r => `
+    <div class="sess-item ${r.run_id === activeRunId ? 'active' : ''}" onclick="openResearchRun('${esc(r.run_id)}')">
+      <div class="sess-name">${esc(r.query)}</div>
+      <div class="sess-meta"><span>${esc(r.kind)}</span><span>${r.summary.sources_succeeded}/${r.summary.sources_total} OK</span></div>
+    </div>`).join("");
+}
+
+async function openResearchRun(id) {
+  switchMode("research");
+  const res = await fetch(`api/research/runs/${encodeURIComponent(id)}`);
+  if (!res.ok) return notify("Failed to load research run.");
+  renderResearchRun(await res.json());
+  loadResearchRuns();
+}
+
+// ── Media Analysis Mode ─────────────────────────────────────────────────────
+function initMediaMap() {
+  if (mediaMap) return;
+  if (typeof L === "undefined") {
+    document.getElementById("map").innerHTML = '<div style="padding:20px;color:#94a3b8;font-size:12.5px">Leaflet unreachable offline — see coordinates in Reasoning Panel.</div>';
+    return;
+  }
+  mediaMap = L.map("map").setView([20, 0], 2);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(mediaMap);
+  mediaLayer = L.layerGroup().addTo(mediaMap);
+}
+
+async function loadSessions(selectId = null) {
+  const res = await fetch("api/sessions");
+  const data = await res.json();
+  const list = document.getElementById("sess-list");
+  if (!data.items.length) { list.innerHTML = '<div class="muted">No sessions yet.</div>'; return; }
+  list.innerHTML = data.items.map(s => `
+    <div class="sess-item ${s.session_id === activeId ? 'active' : ''}" onclick="openSession('${esc(s.session_id)}')">
+      <div class="sess-name">${esc(s.filename)}</div>
+      <div class="sess-meta"><span>${esc(s.kind)}</span><span>${(s.candidates||[]).length} cand.</span></div>
+    </div>`).join("");
+  if (selectId) openSession(selectId);
+}
+
+async function openSession(id) {
+  switchMode("media");
+  activeId = id;
+  const res = await fetch(`api/session/${encodeURIComponent(id)}`);
+  if (!res.ok) return notify("Failed to load session.");
+  const s = await res.json();
+  document.getElementById("empty-state").style.display = "none";
+  document.getElementById("session-view").style.display = "block";
+  document.getElementById("sv-title").textContent = s.filename;
+  document.getElementById("sv-meta").textContent = `ID: ${s.session_id} · Kind: ${s.kind} · Status: ${s.status} · Frames: ${(s.frames||[]).length}`;
+  document.getElementById("sv-report-link").href = `api/session/${encodeURIComponent(id)}/report`;
+  document.getElementById("sv-del-btn").onclick = async () => {
+    if (!confirm("Delete this session and its local files?")) return;
+    await fetch(`api/session/${encodeURIComponent(id)}`, { method: "DELETE" });
+    activeId = null;
+    document.getElementById("session-view").style.display = "none";
+    document.getElementById("empty-state").style.display = "block";
+    loadSessions();
+  };
+
+  const specCard = document.getElementById("spec-card");
+  if (s.spectrogram_b64) {
+    specCard.style.display = "block";
+    document.getElementById("spec-img").src = `data:image/png;base64,${s.spectrogram_b64}`;
+  } else { specCard.style.display = "none"; }
+
+  const cands = s.candidates || [];
+  document.getElementById("reasoning-panel").innerHTML = cands.length
+    ? cands.map(c => `<div class="cand"><div class="cand-head"><span>#${c.rank} ${esc(c.label)}</span><span class="pill">conf ${(c.confidence*100).toFixed(0)}%</span></div><div class="muted" style="margin-bottom:4px">${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}</div><ul>${(c.evidence||[]).map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`).join("")
+    : '<div class="muted">No coordinate candidates identified yet.</div>';
+
+  initMediaMap();
+  if (mediaMap && mediaLayer) {
+    mediaLayer.clearLayers();
+    if (cands.length) {
+      const bounds = [];
+      cands.forEach(c => {
+        L.circleMarker([c.lat, c.lon], { radius: 8 + c.confidence * 18, color: "#38bdf8", fillColor: "#6366f1", fillOpacity: 0.55, weight: 2 })
+          .bindPopup(`<strong>#${c.rank} ${esc(c.label)}</strong><br>Confidence: ${(c.confidence*100).toFixed(0)}%`).addTo(mediaLayer);
+        bounds.push([c.lat, c.lon]);
+      });
+      if (bounds.length === 1) mediaMap.setView(bounds[0], 11);
+      else mediaMap.fitBounds(bounds, { padding: [32, 32] });
+      document.getElementById("map-note").textContent = `Showing ${cands.length} candidate marker(s).`;
+    } else {
+      mediaMap.setView([20, 0], 2);
+      document.getElementById("map-note").textContent = "No geospatial coordinates to plot.";
+    }
+    setTimeout(() => mediaMap.invalidateSize(), 120);
+  }
+
+  const ex = s.extractors || {};
+  const rows = [
+    ["EXIF Metadata", ex.exif?.available ? "OK" : "Unavailable", ex.exif?.gps ? `GPS: ${ex.exif.gps.lat}, ${ex.exif.gps.lon} | Camera: ${ex.exif.make||""} ${ex.exif.model||""} | Time: ${ex.exif.timestamp||"-"}` : (ex.exif?.reason || "No GPS tags")],
+    ["OCR Text", ex.ocr?.available ? "OK" : "Unavailable", ex.ocr?.text ? ex.ocr.text.slice(0,220) : (ex.ocr?.reason || "No text")],
+    ["GeoCLIP Prior", ex.geo_prior?.available ? "OK" : "Unavailable", (ex.geo_prior?.clusters||[]).length ? `${ex.geo_prior.clusters.length} cluster(s)` : (ex.geo_prior?.reason || "None")],
+    ["Reverse Search", ex.reverse_search?.enabled ? "Enabled" : "Disabled (Safe)", ex.reverse_search?.reason || "-"],
+    ["ENF Mains Hum", ex.enf?.available ? "OK" : "Unavailable", ex.enf?.available ? `Grid: ${ex.enf.grid} (conf ${ex.enf.confidence}, SNR ${ex.enf.snr_db} dB)` : (ex.enf?.reason || "-")],
+    ["ADS-B / Doppler", ex.adsb?.available ? "OK" : "Unavailable", ex.adsb?.available ? `Sweeps: ${ex.adsb.sweeps_detected}` : (ex.adsb?.reason || "-")],
+    ["Speech & Text Clues", ex.speech?.available ? "OK" : "Partial/Off", `Lang: ${ex.speech?.language||"-"} | Places: ${(ex.speech?.text_clues?.places||[]).map(p=>p.label).join(", ")||"-"}`],
+    ["Bioacoustics", ex.bioacoustics?.available ? "OK" : "Unavailable", (ex.bioacoustics?.species||[]).length ? ex.bioacoustics.species.map(sp=>sp.common_name).join(", ") : (ex.bioacoustics?.reason || "-")],
+  ];
+  document.getElementById("clues-tbody").innerHTML = rows.map(([n, st, d]) => `<tr><td><strong>${esc(n)}</strong></td><td><span class="pill ${st==='OK'||st==='Enabled'?'ok':'off'}">${esc(st)}</span></td><td class="muted">${esc(d)}</td></tr>`).join("");
+  loadSessions();
+}
+
+async function uploadFile(file) {
+  const fd = new FormData(); fd.append("file", file);
+  notify(`Analyzing ${file.name}...`);
+  const res = await fetch("api/session", { method: "POST", body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return notify(data.detail || "Upload failed");
+  notify(`Done: ${file.name} (${data.candidates_count} candidate(s))`);
+  await loadSessions(data.session_id);
+}
+
+const dz = document.getElementById("dropzone"), fi = document.getElementById("file-input");
+dz.onclick = () => fi.click();
+fi.onchange = () => { if (fi.files[0]) uploadFile(fi.files[0]); };
+dz.ondragover = e => { e.preventDefault(); dz.classList.add("drag"); };
+dz.ondragleave = () => dz.classList.remove("drag");
+dz.ondrop = e => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); };
+
+document.getElementById("res-query").addEventListener("keydown", e => { if (e.key === "Enter") runAiResearchQuery(); });
+document.getElementById("src-grid").addEventListener("change", () => { manualSourceOverride = true; });
+initSources();
+loadSessions();
+loadResearchRuns();
+</script>
+</body>
+</html>

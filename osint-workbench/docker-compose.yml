@@ -1,0 +1,12 @@
+services:
+  osint-workbench:
+    build: .
+    container_name: osint-workbench
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true

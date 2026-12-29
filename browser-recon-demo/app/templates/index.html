@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What your browser reveals about you — interactive demo</title>
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>What your browser reveals about you — interactive demo</h1>
+      <p>A transparent, consent-first security-literacy tool. You control every check below.</p>
+    </header>
+
+    <div class="banner" role="note">
+      <strong>Privacy notice:</strong> This page will ask for your location and device info.
+      Nothing is stored or sent anywhere. You can deny any prompt.
+    </div>
+
+    <!-- Section 1: Geolocation -->
+    <section class="card">
+      <h2>1. Browser Geolocation API</h2>
+      <p class="hint">
+        Requires an explicit browser permission prompt. If you deny it, nothing else happens —
+        there is no IP-geolocation or hidden fallback.
+      </p>
+      <div class="btn-row">
+        <button id="btn-location" type="button">Request location</button>
+      </div>
+      <p id="location-status" class="status"></p>
+      <div id="location-output"></div>
+    </section>
+
+    <!-- Section 2: Device Info -->
+    <section class="card">
+      <h2>2. Navigator, Screen &amp; WebGL APIs</h2>
+      <p class="hint">
+        Browsers expose hardware hints (CPU core count, approximate memory, screen size, user agent,
+        and WebGL renderer) to websites without showing a permission popup.
+      </p>
+      <div class="btn-row">
+        <button id="btn-device" type="button">Show device info</button>
+      </div>
+      <p id="device-status" class="status"></p>
+      <div id="device-output"></div>
+    </section>
+
+    <!-- Section 3: Camera -->
+    <section class="card">
+      <h2>3. MediaDevices Camera API</h2>
+      <p class="hint">
+        Opens a live preview only after your explicit click and browser permission. If you take a
+        snapshot, the server checks only its dimensions and byte size in memory and discards it immediately.
+      </p>
+      <div class="btn-row">
+        <button id="btn-open-camera" type="button">Open camera</button>
+        <button id="btn-capture-camera" type="button" class="secondary" hidden>Take snapshot</button>
+        <button id="btn-close-camera" type="button" class="secondary" hidden>Close camera</button>
+      </div>
+      <p id="camera-status" class="status"></p>
+      <div class="media-wrap">
+        <video id="camera-video" autoplay playsinline hidden></video>
+        <img id="camera-preview" class="snapshot" alt="Captured snapshot preview" hidden>
+      </div>
+      <canvas id="camera-canvas" hidden></canvas>
+      <div id="camera-output"></div>
+    </section>
+
+    <!-- Section 4: Local Browser Privacy & Security Audit (100% client-side) -->
+    <section class="card">
+      <h2>4. Full Self-Service Privacy &amp; Fingerprint Audit</h2>
+      <p class="hint">
+        Checks your browser's permission states, Global Privacy Control (GPC), Do Not Track, storage APIs,
+        timezone/locale leakage, display entropy, and a local SHA-256 canvas hash — 100% in your browser,
+        never sent to any server.
+      </p>
+      <div class="btn-row">
+        <button id="btn-audit" type="button">Run local privacy audit</button>
+        <button id="btn-download-audit" type="button" class="secondary" hidden>Download my audit (JSON)</button>
+      </div>
+      <p id="audit-status" class="status"></p>
+      <div id="audit-output"></div>
+    </section>
+
+    <footer>
+      Local stateless teaching demo · Zero database · Zero file storage · Zero third-party requests ·
+      <a href="/" style="color:#1d4ed8">Quesitor</a> · <a href="/osint/" style="color:#1d4ed8">OSINT Workbench</a>
+    </footer>
+  </div>
+
+  <script src="static/js/device.js"></script>
+  <script src="static/js/location.js"></script>
+  <script src="static/js/privacy_audit.js"></script>
+  <script>
+    document.getElementById("btn-location").addEventListener("click", collectLocation);
+    document.getElementById("btn-device").addEventListener("click", collectDeviceInfo);
+    document.getElementById("btn-audit").addEventListener("click", runPrivacyAudit);
+    document.getElementById("btn-download-audit").addEventListener("click", downloadAuditJson);
+
+    let activeStream = null;
+    const openBtn = document.getElementById("btn-open-camera");
+    const captureBtn = document.getElementById("btn-capture-camera");
+    const closeBtn = document.getElementById("btn-close-camera");
+    const videoEl = document.getElementById("camera-video");
+    const canvasEl = document.getElementById("camera-canvas");
+    const previewEl = document.getElementById("camera-preview");
+    const camStatus = document.getElementById("camera-status");
+    const camOut = document.getElementById("camera-output");
+
+    function stopCameraStream() {
+      if (activeStream) {
+        activeStream.getTracks().forEach((track) => track.stop());
+        activeStream = null;
+      }
+      videoEl.srcObject = null;
+      videoEl.hidden = true;
+      captureBtn.hidden = true;
+      closeBtn.hidden = true;
+      openBtn.disabled = false;
+    }
+
+    openBtn.addEventListener("click", async () => {
+      camStatus.className = "status";
+      camOut.textContent = "";
+      previewEl.hidden = true;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camStatus.className = "status err";
+        camStatus.textContent = "Camera API unavailable in this browser or context (requires HTTPS or localhost).";
+        return;
+      }
+
+      camStatus.textContent = "Waiting for camera permission...";
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        videoEl.srcObject = activeStream;
+        videoEl.hidden = false;
+        captureBtn.hidden = false;
+        closeBtn.hidden = false;
+        openBtn.disabled = true;
+        camStatus.className = "status ok";
+        camStatus.textContent = "Camera preview is active locally. Click 'Take snapshot' or 'Close camera'.";
+      } catch (err) {
+        camStatus.className = "status err";
+        camStatus.textContent = err && err.name === "NotAllowedError"
+          ? "Camera permission denied"
+          : "Camera unavailable";
+      }
+    });
+
+    captureBtn.addEventListener("click", async () => {
+      if (!activeStream || !videoEl.videoWidth || !videoEl.videoHeight) {
+        camStatus.className = "status err";
+        camStatus.textContent = "Video stream not ready yet.";
+        return;
+      }
+      canvasEl.width = videoEl.videoWidth;
+      canvasEl.height = videoEl.videoHeight;
+      canvasEl.getContext("2d").drawImage(videoEl, 0, 0);
+      const dataUri = canvasEl.toDataURL("image/jpeg", 0.85);
+      previewEl.src = dataUri;
+      previewEl.hidden = false;
+
+      try {
+        const resp = await fetch("api/camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: dataUri }),
+        });
+        const result = await resp.json();
+        if (!resp.ok) {
+          throw new Error(result.detail || `Server returned HTTP ${resp.status}`);
+        }
+        camStatus.className = "status ok";
+        camStatus.textContent = "Snapshot measured in memory and immediately discarded (not saved).";
+        renderKeyValueTable(camOut, [
+          ["Format", result.format],
+          ["Width (px)", result.width],
+          ["Height (px)", result.height],
+          ["Byte Size", result.byte_size],
+          ["Saved to Disk", result.saved ? "Yes" : "No"],
+        ]);
+      } catch (err) {
+        camStatus.className = "status err";
+        camStatus.textContent = `Snapshot inspection failed: ${err.message}`;
+      }
+    });
+
+    closeBtn.addEventListener("click", () => {
+      stopCameraStream();
+      camStatus.className = "status";
+      camStatus.textContent = "Camera closed.";
+    });
+
+    window.addEventListener("beforeunload", stopCameraStream);
+  </script>
+</body>
+</html>

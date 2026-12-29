@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quesitor-postgres
+    environment:
+      POSTGRES_USER: quesitor
+      POSTGRES_PASSWORD: change-me-in-production
+      POSTGRES_DB: quesitor
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quesitor -d quesitor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  quesitor:
+    build: .
+    container_name: quesitor-api
+    environment:
+      DATABASE_URL: postgresql+psycopg://quesitor:change-me-in-production@postgres:5432/quesitor
+      PORT: "8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

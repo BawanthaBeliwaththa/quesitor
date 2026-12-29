@@ -1,6 +1,7 @@
 name: Release & Publish Packages
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -27,11 +28,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt build twine
 
-      - name: Run all test suites
-        run: |
-          pytest -q tests/
-          pytest -q osint-workbench/tests/
-          pytest -q browser-recon-demo/tests/
+      - name: Run core test suite
+        run: python -m pytest -q tests/
+
+      - name: Run OSINT Workbench test suite
+        working-directory: osint-workbench
+        run: python -m pytest -q tests/
+
+      - name: Run Browser Privacy Auditor test suite
+        working-directory: browser-recon-demo
+        run: python -m pytest -q tests/
 
       - name: Build sdist and wheel packages
         run: |
